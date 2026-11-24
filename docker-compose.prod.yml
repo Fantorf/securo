@@ -134,7 +134,6 @@ x-backend-base: &backend-base
   # `z` lets containers read the host folders on SELinux hosts (Fedora, RHEL)
   # by relabelling them; elsewhere it does nothing.
   volumes:
-    - ./secrets:/app/secrets:ro,z
     - attachments:/app/data/attachments
     # Managed/scheduled backup ZIPs are written inside containers to /app/data/backups.
     # Set BACKUP_HOST_PATH to expose that internal directory wherever you want on
