@@ -19,8 +19,7 @@
     "members": "Członkowie",
     "addMember": "Dodaj członka",
     "addMemberTitle": "Dodaj członka",
-    "addMemberDescription": "Zaproś istniejącego użytkownika przez e-mail albo utwórz nowe konto, podając hasło.",
-    "addMemberDescriptionExistingOnly": "Zaproś istniejącego użytkownika przez e-mail.",
+    "addMemberDescription": "Zaproszenie dotyczy tylko tego adresu. Osoba dołączy po jego zaakceptowaniu.",
     "role": "Rola",
     "roleOwner": "Właściciel",
     "roleEditor": "Edytor",
@@ -30,8 +29,6 @@
     "roleEditorHint": "Odczyt i zapis wszystkich danych finansowych",
     "roleViewerHint": "Dostęp tylko do odczytu",
     "roleManagerHint": "Administrator zewnętrzny z faktycznymi uprawnieniami właściciela",
-    "passwordForNewUsers": "Hasło (tylko dla nowych użytkowników)",
-    "passwordHint": "Jeśli e-mail nie jest jeszcze zarejestrowany, to hasło utworzy konto. Użytkownik może je zmienić po zalogowaniu.",
     "you": "Ty",
     "remove": "Usuń członka",
     "removeConfirmTitle": "Usuń członka",
@@ -42,7 +39,6 @@
     "youManageThis": "Zarządzasz tym obszarem roboczym",
     "saveSuccess": "Zaktualizowano obszar roboczy",
     "saveError": "Nie udało się zaktualizować obszaru roboczego",
-    "addSuccess": "Dodano członka",
     "removeSuccess": "Usunięto członka",
     "roleUpdated": "Zaktualizowano rolę",
     "switcherTitle": "Przełącz obszar roboczy",
@@ -61,7 +57,17 @@
     "archiveHint": "Obszar roboczy zostanie ukryty z listy i przełącznika. Dane zostają zachowane.",
     "archiveSuccess": "Zarchiwizowano obszar roboczy",
     "archiveConfirmTitle": "Zarchiwizować obszar roboczy?",
-    "archiveConfirmDescription": "Obszar roboczy „{{name}}” zostanie usunięty z listy. Dane zostają zachowane, a administrator może go później przywrócić."
+    "archiveConfirmDescription": "Obszar roboczy „{{name}}” zostanie usunięty z listy. Dane zostają zachowane, a administrator może go później przywrócić.",
+    "sendInvitation": "Wyślij zaproszenie",
+    "invitationSent": "Zaproszenie wysłane do {{email}}",
+    "invitationLinkHint": "Ten serwer nie może wysyłać e-maili. Przekaż ten link do {{email}} samodzielnie: działa raz i wygasa za 7 dni.",
+    "invitationLink": "Link z zaproszeniem",
+    "copyInvitationLink": "Kopiuj link",
+    "invitationLinkCopied": "Link skopiowany",
+    "pendingInvitations": "Oczekujące zaproszenia",
+    "invitationExpires": "Wygasa {{date}}",
+    "revokeInvitation": "Wycofaj zaproszenie",
+    "invitationRevoked": "Zaproszenie wycofane"
   },
   "app": {
     "name": "Securo",
@@ -130,7 +136,9 @@
     "groupAgents": "AI",
     "agents": "Agenci",
     "aiAgents": "Agenci AI",
+    "assistant": "Asystent",
     "documentation": "Dokumentacja",
+    "mySubscription": "Moja subskrypcja",
     "collapseSidebar": "Zwiń pasek boczny",
     "expandSidebar": "Rozwiń pasek boczny",
     "collections": "Kolekcje"
@@ -751,6 +759,16 @@
     "email": "E-mail",
     "password": "Hasło",
     "forgotPassword": "Nie pamiętasz hasła?",
+    "forgotPasswordDescription": "Podaj adres e-mail swojego konta, a wyślemy link do wyboru nowego hasła.",
+    "sendResetLink": "Wyślij link do odzyskania",
+    "resetSentTitle": "Sprawdź swoją skrzynkę",
+    "resetSentBody": "Jeśli konto dla {{email}} istnieje, link do odzyskania jest w drodze. Wkrótce wygaśnie.",
+    "resetUnavailable": "Odzyskiwanie hasła e-mailem nie jest włączone w tej instancji. Skontaktuj się z administratorem.",
+    "resetRequestError": "Nie udało się wysłać linku do odzyskania. Spróbuj ponownie.",
+    "resetPasswordDescription": "Wybierz nowe hasło do swojego konta.",
+    "resetPasswordRejected": "Nowe hasło nie zostało przyjęte. Użyj co najmniej 8 znaków i spróbuj ponownie.",
+    "resetTokenMissing": "Ten link jest niekompletny. Otwórz ponownie link z e-maila do odzyskania albo poproś o nowy.",
+    "resetTokenInvalid": "Ten link do odzyskania jest nieprawidłowy lub wygasł. Poproś o nowy.",
     "loginDescription": "Zaloguj się, aby uzyskać dostęp do konta",
     "invalidCredentials": "Nieprawidłowy e-mail lub hasło",
     "serverError": "Nie można połączyć się z serwerem. Sprawdź połączenie lub czy backend działa, a następnie spróbuj ponownie.",
@@ -761,6 +779,8 @@
     "changePassword": "Zmień hasło",
     "newPassword": "Nowe hasło",
     "passwordTooShort": "Hasło musi mieć co najmniej 8 znaków",
+    "passwordTooLong": "Hasło może mieć najwyżej 72 znaki",
+    "resetPassword": "Zresetuj hasło",
     "currentPassword": "Bieżące hasło",
     "currentPasswordWrong": "Bieżące hasło jest nieprawidłowe",
     "passwordChanged": "Hasło zmienione pomyślnie",
@@ -796,6 +816,7 @@
     "passkeySecondFactorDescription": "Użyj klucza bezpieczeństwa lub klucza dostępu urządzenia, aby zatwierdzić to logowanie.",
     "passkeySecondFactorPrompt": "Kliknij przycisk poniżej i postępuj zgodnie z prośbą przeglądarki o klucz bezpieczeństwa.",
     "passkeysTitle": "Klucze dostępu",
+    "securityAndPrivacy": "Bezpieczeństwo i prywatność",
     "passkeysDescription": "Używaj kluczy bezpieczeństwa lub kluczy dostępu urządzenia, aby logować się bez wpisywania hasła. Zarejestrowane klucze chronią też logowanie hasłem jako drugi składnik; logowanie samym kluczem pomija kod z aplikacji, bo klucz już potwierdza posiadanie.",
     "passkeysCleanupDescription": "Logowanie lokalne jest wyłączone. Możesz usuwać zapisane klucze dostępu, ale nie możesz dodawać nowych.",
     "passkeyLoadError": "Nie udało się załadować kluczy dostępu",
@@ -911,7 +932,7 @@
   },
   "transactions": {
     "title": "Transakcje",
-    "mortgageAllocation": "Rozbicie raty kredytu hipotecznego",
+    "mortgageAllocation": "Rozbicie raty kredytu",
     "mortgagePrincipal": "Spłata kapitału",
     "mortgageInterest": "Odsetki",
     "mortgageCurrencyHint": "Podaj wszystkie części w {{currency}}.",
@@ -1283,6 +1304,7 @@
     "calendarActivityTrend": "Dzienna aktywność",
     "calendarNoActivity": "Brak aktywności w tym miesiącu",
     "calendarNoMovements": "Brak operacji",
+    "calendarMonthOutOfRange": "Ten miesiąc jest zbyt odległy od dzisiaj.",
     "calendarActualNet": "Rzeczywiste netto",
     "calendarTransfersExcluded": "Transfery nie liczą się jako przychody ani wydatki",
     "invoiceBadge": "Invoice {{number}}",
@@ -1291,7 +1313,12 @@
     "suggestionBadge": "Pytanie",
     "suggestionBadgeTooltip": "Płatność może opłacić tę fakturę. Otwórz kolejkę, aby odpowiedzieć.",
     "clearGroupFilter": "Wyczyść filtr grupy",
-    "attachmentNoPreview": "Brak podglądu tego pliku. Pobierz go, aby go otworzyć."
+    "attachmentNoPreview": "Brak podglądu tego pliku. Pobierz go, aby go otworzyć.",
+    "reimbursementFilter": "Zwroty",
+    "reimbursementLinked": "Powiązane ze zwrotami",
+    "reimbursementAnchor": "Ma zwroty",
+    "reimbursementCounterpart": "Jest zwrotem",
+    "reimbursementUnlinked": "Niepowiązane"
   },
   "accounts": {
     "title": "Konta",
@@ -1456,6 +1483,21 @@
     "connectorNotConfigured": "Ten łącznik wymaga konfiguracji. Skonfiguruj wymagane dane uwierzytelniające, aby go włączyć.",
     "connectorAskAdmin": "Ten łącznik nie jest skonfigurowany. Poproś administratora o jego ustawienie.",
     "noConnectorsAvailable": "Brak dostępnych łączników bankowych",
+    "hostedConnectors": {
+      "pluggy": {
+        "name": "Banki brazylijskie",
+        "description": "Połącz konta w bankach w Brazylii i miej aktualne salda i transakcje."
+      },
+      "enable_banking": {
+        "name": "Banki europejskie",
+        "description": "Banki w Europie."
+      },
+      "simplefin": {
+        "name": "Banki w USA i Kanadzie",
+        "description": "Banki w Stanach Zjednoczonych i Kanadzie."
+      },
+      "unavailable": "Obecnie niedostępne. Spróbuj później."
+    },
     "selectCountry": "Wybierz kraj",
     "selectCountryDesc": "Wybierz kraj, w którym znajduje się Twój bank",
     "selectBank": "Wybierz bank",
@@ -1852,6 +1894,14 @@
     "sectionHint": "Jak kategoryzować transakcje.",
     "resetAndReapplyAll": "Zresetuj i zastosuj ponownie",
     "confirmResetAndReapplyAll": "Zresetować kategorie, notatki i opisy zarządzane przez reguły pasujących transakcji, a następnie zastosować ponownie wszystkie aktywne reguły?",
+    "scanForTransfers": "Szukaj transferów",
+    "scanningForTransfers": "Wyszukiwanie...",
+    "confirmScanForTransfers": "Przeszukać całą historię i połączyć transfery między różnymi kontami? Transfery rozłączone ręcznie mogą zostać połączone ponownie. Przy dużej historii może to chwilę potrwać.",
+    "transferScanCreated_one": "Utworzono {{count}} parę transferów",
+    "transferScanCreated_few": "Utworzono {{count}} pary transferów",
+    "transferScanCreated_many": "Utworzono {{count}} par transferów",
+    "transferScanCreated_other": "Utworzono {{count}} pary transferów",
+    "transferScanNone": "Nie znaleziono nowych par transferów",
     "add": "Dodaj",
     "created": "Utworzono regułę",
     "createdAndApplied": "Utworzono regułę i zastosowano do {{count}} transakcji",
@@ -1891,6 +1941,11 @@
     "invalidDescriptionValue": "Opis jest wymagany i może mieć maksymalnie 500 znaków.",
     "setPayee": "Ustaw odbiorcę",
     "selectPayee": "Wybierz odbiorcę...",
+    "assignedPayeesHiddenHint": "Odbiorcy używani już w innych regułach są ukryci.",
+    "allPayeesAssignedHint": "Wszyscy odbiorcy są już używani w innych regułach.",
+    "showingAllPayeesHint": "Wyświetlani są również odbiorcy używani już w innych regułach.",
+    "showAllPayees": "Pokaż wszystkich",
+    "hideAssignedPayees": "Ukryj przypisanych",
     "appendNotes": "Dołącz tagi/notatki",
     "ignoreAction": "Ignoruj transakcję",
     "ignoreActionHint": "(wartość niewymagana)",
@@ -2328,6 +2383,14 @@
     "colReturn": "Zwrot",
     "colBalance": "Saldo",
     "colPortfolioPct": "% portfela",
+    "colDates": "Okres",
+    "colAvgBuyPrice": "Śr. zakup",
+    "colAvgSellPrice": "Śr. sprzedaż",
+    "colInvested": "Zainwestowano",
+    "colProceeds": "Przychód",
+    "colResult": "Wynik",
+    "soldRealized": "Zrealizowano",
+    "soldTotalsTitle": "Zrealizowany wynik po średnim koszcie, zsumowany osobno dla każdej waluty bez przeliczania",
     "addBuys": "dodaj zakupy",
     "ledgerTitle": "Transakcje",
     "noLedgerYet": "Brak transakcji dla tej pozycji.",
@@ -2342,6 +2405,7 @@
     "txSell": "Sprzedaż",
     "txSplit": "Split",
     "txFee": "Opłata",
+    "txSyncedHint": "Zaimportowano z banku. Synchronizacja aktualizuje tę transakcję, więc nie można jej tu edytować.",
     "txSaved": "Transakcja zapisana",
     "txDeleted": "Transakcja usunięta",
     "editTransaction": "Edytuj transakcję",
@@ -2448,6 +2512,9 @@
     "newWallet": "Nowy portfel",
     "editWallet": "Edytuj portfel",
     "deleteWallet": "Usuń portfel",
+    "reorder": "Przeciągnij, aby zmienić kolejność: {{name}}",
+    "moveUp": "Przenieś w górę",
+    "moveDown": "Przenieś w dół",
     "walletName": "Nazwa",
     "walletNamePlaceholder": "np. Akcje USA, Obligacje długoterminowe",
     "walletColor": "Kolor",
@@ -2470,7 +2537,75 @@
     "chartDrawMode": "Sposób rysowania wykresu",
     "chartStacked": "Skumulowany",
     "chartLines": "Linie",
+    "chartPeriod": "Okres wykresu",
+    "rangeAll": "Wszystko",
+    "chartInvested": "Zainwestowane netto",
+    "chartInvestedHint": "Wpłacone netto: zakupy i opłaty minus wpływy ze sprzedaży, po kursie z każdego dnia",
     "portfolioValue": "Wartość portfela",
+    "tabPerformance": "Wyniki",
+    "performanceTitle": "Wyniki portfela",
+    "performanceDescription": "Sprawdź, jak Twoje inwestycje radziły sobie w czasie.",
+    "performancePeriod": "Okres",
+    "performanceCompare": "Porównaj",
+    "performanceMethodology": "Jak obliczana jest stopa zwrotu",
+    "performanceRemoveBenchmark": "Usuń {{name}}",
+    "performancePercentagePoints": "{{value}} p.p.",
+    "performanceExcessLabel": "Portfel względem indeksu",
+    "performanceSelectionCount": "Wybrano: {{count}}",
+    "performanceScope": "Zakres portfela",
+    "performanceAllAssets": "Cały portfel",
+    "performanceCustomAssets": "Portfele lub aktywa",
+    "performanceSelectAssets": "Wybierz portfele i aktywa",
+    "performanceBenchmarks": "Indeksy porównawcze",
+    "performanceAddBenchmark": "Wyszukaj, aby dodać kolejny benchmark.",
+    "performanceBenchmarkLimit": "Można porównać do pięciu benchmarków jednocześnie.",
+    "performanceNoSelection": "Wybierz co najmniej jeden portfel lub aktywo, aby obliczyć wyniki.",
+    "performanceExcessVs": "Nadwyżka",
+    "benchmarkSearchPlaceholder": "Wyszukaj indeks, ETF, akcję lub kryptowalutę według nazwy lub symbolu…",
+    "benchmarkSearchHint": "Porównaj swój portfel z indeksami, ETF-ami, funduszami, akcjami lub kryptowalutami, takimi jak S&P 500, Ibovespa czy Bitcoin.",
+    "benchmarkNoResults": "Nie znaleziono pasujących benchmarków.",
+    "changeBenchmark": "Zmień indeks",
+    "portfolioReturn": "Stopa zwrotu portfela brutto",
+    "benchmarkReturn": "Stopa zwrotu indeksu",
+    "excessReturn": "Nadwyżkowa stopa zwrotu",
+    "performanceNoData": "Brak wystarczającej historii portfela dla tego okresu.",
+    "performanceNoPortfolio": "Aktywna kolekcja nie zawiera portfeli inwestycyjnych do porównania.",
+    "performanceLoadError": "Nie udało się załadować danych o wynikach.",
+    "performanceSourceError": "Błąd źródła danych. Spróbuj ponownie.",
+    "performanceSourceRateLimited": "Źródło danych ogranicza liczbę żądań. Spróbuj ponownie później.",
+    "performanceSourceNoData": "Źródło danych nie zwróciło historii dla tego okresu.",
+    "performanceSourceNoFxRate": "Nie zapisano jeszcze kursu walut, aby przeliczyć ten indeks na walutę Twojego portfela.",
+    "performanceRetryBenchmark": "Spróbuj ponownie: {{name}}",
+    "performanceViewSave": "Zapisz widok",
+    "performanceViewNamePlaceholder": "Nazwij ten wybór (np. Emerytura)",
+    "performanceViewUpdate": "Zaktualizuj „{{name}}”",
+    "performanceViewDelete": "Usuń „{{name}}”",
+    "performanceViewSaved": "Zapisano widok „{{name}}”",
+    "performanceViewDeleted": "Usunięto widok „{{name}}”",
+    "performanceViewSaveError": "Nie udało się zapisać widoku",
+    "performanceViewGone": "Widok „{{name}}” już nie istnieje. Zaznaczenie zostało zachowane, możesz zapisać je jako nowy widok.",
+    "performanceSelectedPeriod": "Wybrany okres",
+    "performanceClearSelection": "Wyczyść zaznaczenie",
+    "performanceDragHint": "Przeciągnij po wykresie, aby zobaczyć stopę zwrotu za dowolny okres.",
+    "performanceChartLabel": "Wykres wyników portfela",
+    "performanceKeyboardHint": "Gdy wykres jest aktywny, strzałkami zmieniasz datę, klawiszem Enter lub spacją zaznaczasz początek, a potem koniec okresu, a klawiszem Esc czyścisz zaznaczenie.",
+    "performanceRangeStartMarked": "Początek okresu zaznaczony na {{date}}. Przejdź do daty końcowej i naciśnij Enter lub spację.",
+    "performanceBenchmarkFrom": "od {{date}}",
+    "performanceCashFlowHint": "Ważona czasem stopa zwrotu brutto: zmiana w każdym okresie, skorygowana o wpłaty i wypłaty, składana. Wpłaty i wypłaty nigdy nie są liczone jako zysk ani strata.",
+    "performanceMethod": "Metoda obliczania",
+    "performanceMethodTimeWeighted": "Ważona czasem",
+    "performanceMethodMoneyWeighted": "Ważona kapitałem",
+    "performanceMoneyWeightedHint": "Ważona kapitałem stopa zwrotu brutto (IRR): jedna stopa, przy której to, co posiadałeś, plus wpłaty i minus wypłaty, rośnie do obecnej wartości inwestycji, składana przez czas, w którym pieniądze były zainwestowane. W przeciwieństwie do stopy ważonej czasem liczy się moment: wpłata przed wzrostem ją podnosi, a przed spadkiem obniża. Każdy benchmark jest mierzony tak samo, jakby te same kwoty trafiły do niego lub zostały z niego wypłacone w te same dni.",
+    "performanceDashboardHint": "Wartości z przeszłości mogą się tu różnić od pulpitu. Po zaimportowaniu transakcji strona Aktywa odtwarza na ich podstawie historię połączonej inwestycji, a ta karta mierzy wartości brutto, przed podatkiem dochodowym. Pulpit zachowuje salda zgłoszone przez bank w każdym dniu.",
+    "performanceBenchmarkCurrencyHint": "Indeksy notowane w innej walucie są przeliczane na walutę Twojego portfela po kursie z każdego dnia, więc ich stopa zwrotu obejmuje zmianę kursu waluty, tak jak w przypadku Twoich zagranicznych inwestycji.",
+    "performanceTradeImportHint": "Uzupełnia historię transakcji każdej połączonej inwestycji (zakupy i umorzenia, z kosztem nabycia, ceną średnią i zrealizowanymi zyskami) z Twojego banku. Stopa zwrotu korzysta z tych transakcji tam, gdzie zgadzają się z liczbą jednostek podaną przez bank. Import zacznie się przy następnej synchronizacji i doda zapytania do Twoich połączeń bankowych.",
+    "performanceTradeImportAction": "Importuj historię transakcji",
+    "performanceTradeImportEnabled": "Transakcje zostaną zaimportowane przy następnej synchronizacji.",
+    "performanceTradeImportError": "Nie udało się włączyć importu transakcji.",
+    "performanceTradeImportIssues": "Nie udało się zaimportować transakcji tych inwestycji, dlatego ich stopa zwrotu jest szacowana na podstawie wartości podawanych przez bank:",
+    "performanceTradeImportIncomplete": "Niepełna historia",
+    "performanceTradeImportNoHistory": "Brak historii w banku",
+    "performanceTradeImportRetry": "Spróbuj ponownie",
     "total": "Łącznie",
     "confirmRegenerateTitle": "Przeliczyć wartości ponownie?",
     "confirmRegenerate": "Zmieniono parametry wzrostu. Wszystkie automatycznie wygenerowane wartości zostaną usunięte i przeliczone ponownie. Wartości ręczne zostaną zachowane.",
@@ -2490,6 +2625,8 @@
     "rangeYtd": "YTD",
     "range12m": "12M",
     "range2y": "2L",
+    "range3y": "3L",
+    "range5y": "5L",
     "rangeThisMonth": "Ten miesiąc",
     "rangeLastMonth": "Miesiąc ubiegły",
     "periodPrev": "Poprzedni okres",
@@ -2758,6 +2895,7 @@
     "create": "Utwórz",
     "loading": "Wczytywanie...",
     "retry": "Ponów",
+    "databaseBusy": "Instancja osiągnęła limit połączeń z bazą danych. Spróbuj ponownie za chwilę.",
     "error": "Błąd",
     "success": "Sukces",
     "noIconsFound": "Nie znaleziono ikon",
@@ -2947,6 +3085,7 @@
   },
   "backup": {
     "button": "Kopia zapasowa",
+    "exportMyData": "Eksportuj moje dane",
     "downloading": "Pobieranie...",
     "success": "Pomyślnie pobrano kopię zapasową",
     "error": "Nie udało się pobrać kopii zapasowej",
@@ -3038,6 +3177,7 @@
     "retentionCount": "Keep latest",
     "nextRun": "Next run",
     "secretNotice": "Backups intentionally exclude user auth data, passkeys, provider credentials, and bank tokens.",
+    "readOnlyNotice": "Ten obszar roboczy jest dla Ciebie tylko do odczytu: możesz pobierać kopie zapasowe, ale nie możesz ich tworzyć, planować ani przywracać.",
     "scheduleLabel": "Schedule",
     "restoreError": "Could not restore backup",
     "scheduleDescription": "Co godzinę procesy robocze sprawdzają włączone harmonogramy. Aby zaplanowane pliki ZIP były trwale przechowywane, wdrożenie musi mieć włączoną trwałą przestrzeń na kopie zapasowe.",
@@ -3068,6 +3208,35 @@
     "menuItem": "Sprawdź aktualizacje"
   },
   "admin": {
+    "email": {
+      "title": "E-mail",
+      "enabled": "E-mail włączony",
+      "disabled": "E-mail wyłączony",
+      "description": "Jak wychodzą e-maile do odzyskiwania hasła. Dostawca i nadawca pochodzą z konfiguracji serwera.",
+      "disabledNote": "Włącz EMAIL_ENABLED na serwerze, aby wysyłać linki do odzyskiwania.",
+      "provider": "Dostawca",
+      "providerSmtp": "Serwer SMTP",
+      "providerResend": "Resend",
+      "sender": "Nadawca",
+      "senderMissing": "Nie ustawiono",
+      "templatesTitle": "Wiadomość odzyskiwania",
+      "templatesDescription": "To, co czyta osoba. Zmienne: {app_name}, {link} i {minutes}; {link} musi stać sam w osobnym wierszu, a nic innego nie może być linkiem.",
+      "firstAccessTitle": "E-mail pierwszego dostępu",
+      "firstAccessDescription": "Wysyłany, gdy ktoś otwiera konto dla innej osoby, aby wybrała pierwsze hasło. Zmienne: {app_name}, {link} i {lifetime}; {link} musi stać sam w osobnym wierszu, a nic innego nie może być linkiem.",
+      "subject": "Temat",
+      "body": "Treść",
+      "linkRequired": "Treść musi zawierać {link}.",
+      "linkInSubject": "Temat nie może zawierać {link} ani adresu.",
+      "linkOnce": "Treść musi zawierać {link} dokładnie raz.",
+      "linkAlone": "Zmienna {link} musi stać sama w swoim wierszu.",
+      "otherLink": "Wiadomość nie może prowadzić nigdzie indziej niż do {link}.",
+      "restoreDefault": "Przywróć domyślny tekst",
+      "save": "Zapisz szablony",
+      "saved": "Szablony zapisane",
+      "saveFailed": "Nie udało się zapisać szablonów",
+      "languageEn": "Angielski",
+      "languagePt": "Portugalski"
+    },
     "users": {
       "title": "Zarządzanie użytkownikami",
       "searchPlaceholder": "Szukaj użytkowników...",
@@ -3086,16 +3255,24 @@
       "updated": "Zaktualizowano użytkownika",
       "deleted": "Usunięto użytkownika",
       "confirmDeleteTitle": "Usunąć użytkownika?",
-      "confirmDeleteDesc": "Spowoduje to trwałe usunięcie użytkownika {{email}} oraz wszystkich jego danych. Tej operacji nie można cofnąć.",
-      "resetPassword": "Zresetuj hasło",
-      "resetPasswordPlaceholder": "Zostaw puste, aby zachować obecne",
+      "confirmDeleteDesc": "Spowoduje to trwałe usunięcie użytkownika {{email}} oraz obszarów roboczych, do których tylko on ma dostęp. To, co dodał do obszarów roboczych innych osób, zostanie zachowane. Tej operacji nie można cofnąć.",
+      "soleOwner": "„{{workspace}}” ma innych członków i żadnego innego właściciela. Zanim usuniesz tego użytkownika, ustaw jednego z nich jako właściciela lub usuń ich.",
+      "reason": "Powód",
+      "reasonPlaceholder": "Dlaczego wprowadzasz tę zmianę?",
+      "reasonHint": "Zapisywane w dzienniku dostępu i widoczne dla danego konta.",
       "addDesc": "Utwórz nowe konto użytkownika z dostępem do aplikacji.",
       "adminRole": "Uprawnienia administratora",
       "enabled": "Wł.",
-      "disabled": "Wył."
+      "disabled": "Wył.",
+      "pending": "Oczekuje",
+      "pendingEmail": "Zażądano {{email}}, czeka na właściciela",
+      "emailPendingHint": "Adres zmieni się dopiero po potwierdzeniu przez właściciela."
     },
     "settings": {
       "title": "Ustawienia administratora",
+      "managedTitle": "Ta instancja jest zarządzana przez Securo",
+      "managedDesc": "Ustawienia instancji na tej stronie ustala operator instancji. Obowiązują wszystkich i nie można ich tu zmienić.",
+      "managedReadOnly": "Skonfigurowane przez Securo",
       "registrationTitle": "Rejestracja",
       "registration": "Zezwól na rejestrację użytkowników",
       "registrationDesc": "Po wyłączeniu tylko administratorzy mogą tworzyć nowe konta użytkowników.",
@@ -3152,7 +3329,10 @@
     "skip": "Pomiń",
     "next": "Dalej",
     "back": "Wstecz",
-    "finish": "Zaczynamy"
+    "finish": "Zaczynamy",
+    "firstAccessTitle": "Zanim zaczniesz",
+    "firstAccessDesc": "Wybierz język i motyw Securo. Oba możesz później zmienić w menu konta.",
+    "firstAccessContinue": "Dalej"
   },
   "agents": {
     "templates": {
@@ -3405,15 +3585,19 @@
     "defaultBadge": "Domyślny",
     "defaultLabel": "Domyślny",
     "globalChat": {
-      "title": "Czat",
-      "openHint": "Otwórz czat",
+      "title": "Agent",
+      "openHint": "Otwórz agenta",
       "history": "Ostatnie rozmowy",
       "selectAgent": "Wybierz agenta",
       "openSettings": "Ustawienia agenta",
       "empty": "Wybierz agenta i rozpocznij rozmowę na podstawie swoich danych finansowych.",
       "openAgents": "Przejdź do Agentów",
       "noConversations": "Brak rozmów.",
-      "backToChat": "Wróć do czatu"
+      "backToChat": "Wróć do czatu",
+      "knowledge": "Baza wiedzy",
+      "managedUnavailable": "Asystent jest teraz niedostępny. Spróbuj ponownie za chwilę.",
+      "notAvailable": "To nie jest tutaj dostępne.",
+      "toolLimit": "Asystent zatrzymał się po zbyt wielu krokach. Spróbuj zapytać w mniejszych częściach."
     },
     "mcpExternal": {
       "title": "Zewnętrzny dostęp MCP",
@@ -3772,7 +3956,7 @@
       "notSplittable": "Tej transakcji nie można podzielić na kategorie.",
       "noAmount": "Transakcji bez kwoty nie można podzielić.",
       "hasGroupSplit": "Usuń podział między osoby, zanim podzielisz na kategorie.",
-      "hasMortgage": "Usuń rozbicie kredytu hipotecznego, zanim podzielisz na kategorie.",
+      "hasMortgage": "Usuń rozbicie kredytu, zanim podzielisz na kategorie.",
       "installments": "Serii rat nie można jeszcze podzielić na kategorie.",
       "installmentScope": "Rata z tej serii jest podzielona na kategorie; edytuj ją osobno.",
       "categoryAndLines": "Wybierz jedną kategorię albo podział na kategorie, nie oba.",
@@ -3812,6 +3996,7 @@
     "planIntro": "Oto co zmieni się w tym obszarze roboczym:",
     "planFailed": "Nie udało się wczytać, co by się zmieniło.",
     "planChanged": "Coś się zmieniło od tego podglądu. Sprawdź go ponownie.",
+    "runnerUnavailable": "Nie można połączyć się ze środowiskiem uruchomieniowym wtyczek. Upewnij się, że usługa wtyczek działa, i spróbuj ponownie.",
     "privacy": "Ta wtyczka tylko dodaje dane do tego obszaru roboczego. Nic nie jest nigdzie wysyłane.",
     "history": "Transakcje zachowują swoje obecne kategorie.",
     "confirm": {
@@ -4242,6 +4427,25 @@
     "title": "Brak połączenia z serwerem",
     "description": "Jesteś offline lub Securo się restartuje. Twoje dane są bezpieczne i nic nie zostało zmienione. Połączymy się ponownie automatycznie, gdy tylko serwer odpowie."
   },
+  "goalChart": {
+    "region": "Postęp celu {{name}}",
+    "title": "Historia i prognoza",
+    "historyFailed": "Nie udało się wczytać historii. Prognoza wykorzystuje bieżącą kwotę celu.",
+    "retry": "Spróbuj ponownie",
+    "loading": "Wczytywanie historii…",
+    "hidden": "Wykres ukryty w trybie prywatności",
+    "chartLabel": "Historia i prognoza celu {{name}} w walucie {{currency}}",
+    "target": "Cel",
+    "today": "Dzisiaj",
+    "deadline": "Termin",
+    "actual": "Kwota historyczna",
+    "projected": "Prognoza",
+    "current": "Bieżąca kwota",
+    "notes": {
+      "missing": "Nie otrzymano użytecznych danych historycznych dla tego okresu.",
+      "currency": "Historia jest niedostępna w walucie tego celu. Prognoza wykorzystuje bieżącą kwotę celu; nie przyjmuje się żadnego kursu wymiany."
+    }
+  },
   "documentAi": {
     "reading": "Odczytywanie dokumentu…",
     "readingHint": "{{model}} odczytuje dokument. Może to potrwać minutę.",
@@ -4342,5 +4546,273 @@
       "turnedOff": "Wyłączono odczyt dokumentów"
     },
     "unreadPages": "Nieodczytane strony (skany, a model nie czyta obrazów): {{pages}}. Ich wierszy brakuje w tym przeglądzie."
+  },
+  "reimbursements": {
+    "title": "Zwroty i refundacje",
+    "manage": "Zarządzaj",
+    "addReimbursements": "Dodaj zwroty…",
+    "linkAsReimbursement": "Połącz jako zwrot za…",
+    "linkAsTitle": "Połącz jako zwrot",
+    "counterpartsDescription": "Połącz płatności, które to zwróciły, lub refundację. W raportach i budżetach liczy się tylko kwota netto.",
+    "anchorsDescription": "Wybierz, co zwraca ta transakcja. W raportach i budżetach liczy się tylko kwota netto.",
+    "linked": "Połączone",
+    "paysBack": "Zwraca",
+    "noLinks": "Nic jeszcze nie połączono",
+    "available": "Dostępne: {{amount}}",
+    "amountFor": "Kwota dla {{description}}",
+    "remove": "Usuń {{description}}",
+    "netPreview": "Liczone netto: {{amount}}",
+    "link": "Połącz",
+    "searchPlaceholder": "Szukaj we wszystkich transakcjach…",
+    "results": "Wyniki",
+    "suggestions": "Sugestie",
+    "noCandidates": "Brak pasujących transakcji",
+    "overAllocated": "Bank obniżył tę kwotę po połączeniu; raporty proporcjonalnie zmniejszają jej połączenia.",
+    "saved": "Zapisano zwroty",
+    "badge": "Zwrot",
+    "badgeTooltip": "W pełni połączony z tym, co zwraca",
+    "rowNet": "Netto {{amount}}",
+    "rowLeft": "Niepołączone: {{amount}}",
+    "sectionEmpty": "Połącz płatności, które to zwróciły, lub refundację, aby liczyło się tylko netto.",
+    "sectionLinked": "Połączono ze zwrotami",
+    "sectionNet": "Liczy się w raportach jako {{amount}}",
+    "sectionLeft": "Jeszcze niepołączone: {{amount}}",
+    "errors": {
+      "transfer": "Przelewu własnego nie można połączyć jako zwrotu.",
+      "excluded": "Transakcji wyłączonej z raportów nie można połączyć jako zwrotu.",
+      "notLinkable": "Tej transakcji nie można połączyć jako zwrotu.",
+      "noAmount": "Transakcji bez kwoty nie można połączyć jako zwrotu.",
+      "category": "Transakcji w kategorii ignorowanej lub przelewów nie można połączyć jako zwrotu.",
+      "groupSplit": "Transakcji podzielonej między osoby nie można połączyć jako zwrotu.",
+      "chain": "Zwrot nie może mieć własnych zwrotów.",
+      "direction": "Zwrot musi iść w przeciwnym kierunku.",
+      "beyondAmount": "Zwrotu nie można połączyć na kwotę wyższą niż jego wartość.",
+      "shrink": "Kwota nie może być niższa niż to, co już z niej połączono.",
+      "unlinkFirstDirection": "Odłącz zwroty przed zmianą kierunku.",
+      "unlinkFirstGroupSplit": "Odłącz zwroty przed podziałem między osoby."
+    }
+  },
+  "notifications": {
+    "title": "Powiadomienia",
+    "unread": "Nieprzeczytane",
+    "unreadLabel": "Powiadomienia, nieprzeczytane: {{number}}",
+    "markAllRead": "Oznacz wszystkie jako przeczytane",
+    "empty": "Nic nie wymaga Twojej uwagi.",
+    "loadError": "Nie udało się wczytać powiadomień.",
+    "connection": {
+      "title": "Synchronizacja przerwana: {{name}}",
+      "rateLimited": "Bank wciąż osiąga dzienny limit."
+    },
+    "recurring": {
+      "title": "Nie wygenerowano: {{name}}",
+      "detail": "Termin minął {{date}}. Sprawdź konto i ustawienia."
+    },
+    "budget": {
+      "close": "{{name}}: wykorzystano {{percent}}% budżetu",
+      "reached": "{{name}}: budżet wyczerpany",
+      "detail": "{{actual}} z {{budget}}"
+    },
+    "backup": {
+      "title": "Zaplanowana kopia zapasowa nie powiodła się",
+      "detail": "Ostatnia próba: {{date}}. Securo spróbuje ponownie."
+    },
+    "seeAll": "Zobacz wszystkie powiadomienia",
+    "markRead": "Oznacz jako przeczytane",
+    "loadMore": "Wczytaj więcej",
+    "filter": {
+      "all": "Wszystkie",
+      "unread": "Nieprzeczytane"
+    },
+    "emptyFilter": {
+      "all": "Brak powiadomień.",
+      "unread": "Nie ma nic do przeczytania."
+    },
+    "flag": {
+      "title": "Zaległe przypomnienia: {{number}}",
+      "detail": "Oznaczone transakcje po terminie przypomnienia."
+    },
+    "match": {
+      "title": "Dopasowania do sprawdzenia: {{number}}",
+      "detail": "Securo znalazło możliwe dopasowania i czeka na odpowiedź."
+    },
+    "invoice": {
+      "title": "{{name}}: faktura po terminie",
+      "detail": "{{amount}}, termin minął {{date}}."
+    },
+    "preferences": {
+      "title": "Preferencje",
+      "hint": "Wybierz, o czym chcesz wiedzieć w tym obszarze. Inni członkowie zachowują własne ustawienia.",
+      "saveError": "Nie udało się zapisać wyboru.",
+      "loadError": "Nie udało się wczytać preferencji."
+    },
+    "kind": {
+      "connection_error": {
+        "label": "Połączenia",
+        "hint": "Bank lub wtyczka przestały się synchronizować."
+      },
+      "budget_threshold": {
+        "label": "Budżety",
+        "hint": "Budżet osiągnął 80% lub 100%."
+      },
+      "recurring_failed": {
+        "label": "Cykliczne",
+        "hint": "Transakcja cykliczna nie została wygenerowana."
+      },
+      "flag_overdue": {
+        "label": "Przypomnienia",
+        "hint": "Minęła data przypomnienia oznaczonej transakcji."
+      },
+      "reconciliation_pending": {
+        "label": "Dopasowania do sprawdzenia",
+        "hint": "Securo znalazło możliwe dopasowania i czeka na odpowiedź."
+      },
+      "invoice_overdue": {
+        "label": "Faktury",
+        "hint": "Faktura dla klienta jest po terminie."
+      },
+      "group_expense": {
+        "label": "Wspólne wydatki",
+        "hint": "Ktoś dodaje lub zmienia wydatek dzielony z Tobą w grupie."
+      },
+      "group_settlement": {
+        "label": "Płatności w grupach",
+        "hint": "Ktoś zapisuje w grupie płatność od Ciebie lub dla Ciebie."
+      },
+      "backup_failed": {
+        "label": "Kopie zapasowe",
+        "hint": "Zaplanowana kopia zapasowa nie powiodła się."
+      },
+      "quota_excess": {
+        "label": "Limity konta",
+        "hint": "Twoje konto przekracza jeden z limitów."
+      },
+      "account_closing": {
+        "label": "Zamknięcie konta",
+        "hint": "Ustalono lub zmieniono dzień zamknięcia Twojego konta."
+      }
+    },
+    "group": {
+      "added": "{{actor}}: dodano {{name}}",
+      "changed": "{{actor}}: zmieniono {{name}}",
+      "batch": "{{actor}}: dodano wspólne wydatki: {{number}}",
+      "share": "Twoja część w {{group}}: {{amount}}",
+      "paid": "{{actor}}: zapisano płatność"
+    }
+  },
+  "accessLog": {
+    "title": "Dziennik dostępu",
+    "description": "Każde działanie administracyjne na Twoim koncie oraz na członkach przestrzeni roboczych, których jesteś właścicielem.",
+    "empty": "Brak zapisanych działań administracyjnych.",
+    "actionUpdate": "Konto zmienione",
+    "actionDelete": "Konto usunięte",
+    "actionWorkspaceStatus": "Zmieniono status przestrzeni roboczej",
+    "targetWorkspace": "Przestrzeń robocza {{name}}",
+    "statusChange": "Status {{from}} → {{to}}",
+    "actionOther": "Konto zmienione",
+    "by": "Przez {{email}}",
+    "target": "Konto {{email}}",
+    "ip": "IP {{ip}}",
+    "loadMore": "Wczytaj więcej",
+    "loadError": "Nie udało się wczytać dziennika dostępu.",
+    "emailChange": "Adres {{from}} → {{to}}",
+    "emailPending": "czeka na potwierdzenie właściciela konta",
+    "otherChanges": "Zmieniono także: {{fields}}"
+  },
+  "emailChange": {
+    "title": "Zmiana adresu e-mail",
+    "description": "Administrator poprosił o zmianę adresu Twojego konta na {{email}}. Dopóki nie potwierdzisz, konto zachowuje obecny adres.",
+    "accept": "Przyjmij nowy adres",
+    "decline": "Zachowaj obecny adres",
+    "accepted": "Twoje konto używa teraz {{email}}",
+    "declined": "Konto zachowuje obecny adres",
+    "unavailable": "Ten adres nie jest już dostępny",
+    "failed": "Nie udało się zapisać decyzji",
+    "replaced": "Administrator wysłał nową prośbę. Sprawdź nowy adres przed zaakceptowaniem",
+    "withdrawn": "Prośba została wycofana. Twoje konto zachowuje obecny adres"
+  },
+  "quota": {
+    "aboveTitle": "Twoje konto przekracza limity",
+    "aboveTitleFrom": "Twoje konto przekracza limity. Zacznie to obowiązywać od {{date}}",
+    "syncPaused": "Synchronizacja bankowa jest wstrzymana, dopóki nie zmieścisz się w limicie.",
+    "hint": "Nic nie jest usuwane za Ciebie. Gdy zmieścisz się w limitach, wszystko działa jak wcześniej.",
+    "counter": {
+      "max_bank_connections": "Połączenia bankowe: {{current}} z {{maximum}}, usuń {{excess}}",
+      "max_personal_workspaces": "Przestrzenie osobiste: {{current}} z {{maximum}}, usuń {{excess}}",
+      "max_business_workspaces": "Przestrzenie firmowe: {{current}} z {{maximum}}, usuń {{excess}}",
+      "max_members_per_workspace": "Członkowie w przestrzeni: {{current}} z {{maximum}}, usuń {{excess}}"
+    },
+    "title": "Limity użycia",
+    "menu": "Limity użycia",
+    "description": "Co to konto może utworzyć w tej instancji. Liczniki bez limitu nie są wyświetlane.",
+    "loadError": "Nie udało się wczytać limitów użycia",
+    "usage": "{{current}} z {{maximum}}",
+    "membersHint": "W Twojej najpełniejszej przestrzeni roboczej, bez Ciebie",
+    "learnMore": "Dowiedz się więcej",
+    "counters": {
+      "max_personal_workspaces": "Osobiste przestrzenie robocze",
+      "max_business_workspaces": "Firmowe przestrzenie robocze",
+      "max_bank_connections": "Połączenia bankowe",
+      "max_members_per_workspace": "Członkowie na przestrzeń roboczą",
+      "max_assistant_messages_per_month": "Wiadomości do asystenta w tym miesiącu"
+    },
+    "reached": {
+      "max_personal_workspaces": "To konto osiągnęło limit osobistych przestrzeni roboczych ({{maximum}}). Archiwizuj przestrzenie robocze, aż zostanie ich mniej niż {{maximum}}, a potem utwórz kolejną.",
+      "max_business_workspaces": "To konto osiągnęło limit firmowych przestrzeni roboczych ({{maximum}}). Archiwizuj przestrzenie robocze, aż zostanie ich mniej niż {{maximum}}, a potem utwórz kolejną.",
+      "max_bank_connections": "To konto osiągnęło limit połączeń bankowych ({{maximum}}) w utworzonych przez siebie przestrzeniach roboczych. Usuwaj połączenia, aż zostanie ich mniej niż {{maximum}}, a potem dodaj kolejne.",
+      "max_members_per_workspace": "Ta przestrzeń robocza osiągnęła limit członków ({{maximum}}). Usuwaj członków, aż zostanie ich mniej niż {{maximum}}, a potem dodaj kolejnego.",
+      "max_assistant_messages_per_month": "Osiągnięto limit {{maximum}} wiadomości do asystenta w tym miesiącu. Zaczyna się od nowa pierwszego dnia następnego miesiąca."
+    },
+    "ownerReached": {
+      "max_bank_connections": "Właściciel tej przestrzeni roboczej osiągnął limit połączeń bankowych ({{maximum}}). Każdy, kto może edytować tę przestrzeń roboczą, może usuwać jej połączenia; nowe zmieści się, gdy właściciel będzie miał ich mniej niż {{maximum}}.",
+      "max_members_per_workspace": "Ta przestrzeń robocza osiągnęła limit członków jej właściciela ({{maximum}}). Aby dodać kolejnego, trzeba usuwać członków, aż zostanie ich mniej niż {{maximum}}."
+    },
+    "none": "{{label}}: limit tego konta w tej instancji wynosi 0, więc nie można nic dodać.",
+    "ownerNone": "{{label}}: właściciel tej przestrzeni roboczej ma w tej instancji limit 0, więc nie można nic dodać.",
+    "reachedGeneric": "To konto osiągnęło jeden ze swoich limitów użycia."
+  },
+  "accountClosing": {
+    "title": "Twoje konto zostanie zamknięte {{date}}",
+    "detail": "Do tego czasu możesz wszystko przeglądać i eksportować, ale nic nie można zmienić.",
+    "notice": "Twoje konto zostanie zamknięte {{date}}. Do tego czasu możesz wszystko przeglądać i eksportować, ale nic nie można zmienić.",
+    "error": "To konto jest zamykane, więc można je przeglądać i eksportować, ale nie zmieniać."
+  },
+  "workspaceStatus": {
+    "notice": "Ta przestrzeń robocza jest zawieszona. Możesz wszystko czytać i eksportować, ale niczego nie można zmienić.",
+    "error": "Ta przestrzeń robocza jest zawieszona: można ją czytać i eksportować, ale nie zmieniać.",
+    "title": "Przestrzenie robocze",
+    "description": "Zawieszoną przestrzeń można czytać i eksportować, ale nie zmieniać, a jej połączenia bankowe przestają się synchronizować.",
+    "search": "Szukaj po nazwie lub e-mailu właściciela...",
+    "empty": "Nie znaleziono przestrzeni roboczych",
+    "active": "Aktywna",
+    "suspended": "Zawieszona",
+    "suspend": "Zawieś",
+    "reactivate": "Przywróć",
+    "suspendNamed": "Zawieś {{name}}",
+    "reactivateNamed": "Przywróć {{name}}",
+    "confirmTitle": "Zawiesić {{name}}?",
+    "confirmDescription": "Członkowie nadal mogą czytać i eksportować, ale nie mogą nic zmienić do czasu przywrócenia. Zaplanowane zadania też się zatrzymują.",
+    "reasonLabel": "Powód tej zmiany",
+    "reasonPlaceholder": "Dlaczego ta przestrzeń robocza jest zmieniana",
+    "reactivateTitle": "Przywrócić {{name}}?",
+    "reactivateDescription": "Członkowie znów mogą zmieniać rzeczy, a zaplanowane zadania wznawiają się tam, gdzie się zatrzymały.",
+    "range": "{{from}}–{{to}} z {{total}}",
+    "updated": "Przestrzeń robocza zaktualizowana",
+    "managedBy": "zarządza: {{email}}"
+  },
+  "invitation": {
+    "title": "Zaproszenie do przestrzeni roboczej",
+    "summary": "{{inviter}} zaprasza Cię do \"{{workspace}}\" z rolą {{role}}.",
+    "summaryNoInviter": "Otrzymujesz zaproszenie do \"{{workspace}}\" z rolą {{role}}.",
+    "sentTo": "Wysłane do {{email}}. Ważne do {{date}}.",
+    "accept": "Zaakceptuj zaproszenie",
+    "joined": "Dołączono do {{workspace}}",
+    "signInToAccept": "Zaloguj się, aby zaakceptować",
+    "createAccountHint": "Nie masz jeszcze konta dla {{email}}? Wybierz hasło, aby je utworzyć i dołączyć.",
+    "createAccount": "Utwórz konto i dołącz",
+    "otherAccount": "Jesteś zalogowany jako {{current}}, ale to zaproszenie wysłano do {{email}}. Zaloguj się tym adresem, aby je zaakceptować.",
+    "switchAccount": "Zaloguj się na inne konto",
+    "gone": "To zaproszenie jest już nieważne. Poproś nadawcę o nowe.",
+    "missing": "Ten link jest niekompletny. Otwórz ponownie link z zaproszenia.",
+    "accountExists": "Konto z tym adresem już istnieje. Zaloguj się, aby zaakceptować zaproszenie."
   }
 }

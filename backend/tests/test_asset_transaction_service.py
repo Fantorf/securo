@@ -109,6 +109,74 @@ def test_recompute_orders_by_date_not_insertion():
     assert pos["average_price"].quantize(Decimal("0.01")) == Decimal("100.00")
 
 
+def test_closed_position_of_a_single_round_trip():
+    pos = asset_transaction_service.closed_position([
+        _tx("buy", "10", "100", date(2026, 1, 1), fee="5"),
+        _tx("sell", "10", "120", date(2026, 2, 1), fee="3"),
+    ])
+    assert pos == {
+        "average_buy_price": Decimal("100.5"),
+        "average_sell_price": Decimal("120"),
+        "sold_cost": Decimal("1005.00"),
+        "sale_proceeds": Decimal("1197.00"),
+    }
+    # Invested + result (192) is exactly what came back.
+    assert pos["sold_cost"] + Decimal("192") == pos["sale_proceeds"]
+
+
+def test_closed_position_weights_the_average_sell_price():
+    pos = asset_transaction_service.closed_position([
+        _tx("buy", "10", "100", date(2026, 1, 1)),
+        _tx("buy", "10", "120", date(2026, 1, 2)),
+        _tx("sell", "5", "130", date(2026, 2, 1)),
+        _tx("sell", "15", "150", date(2026, 3, 1)),
+    ])
+    assert pos is not None
+    # (5 * 130 + 15 * 150) / 20 = 145
+    assert pos["average_sell_price"] == Decimal("145")
+    assert pos["average_buy_price"] == Decimal("110")
+    assert pos["sale_proceeds"] == Decimal("2900.00")
+    assert pos["sold_cost"] == Decimal("2200.00")
+
+
+def test_closed_position_rescales_sells_from_before_a_split():
+    pos = asset_transaction_service.closed_position([
+        _tx("buy", "10", "100", date(2026, 1, 1)),
+        _tx("sell", "4", "120", date(2026, 2, 1)),
+        _split(1, 2, date(2026, 3, 1)),
+        _tx("sell", "12", "70", date(2026, 4, 1)),
+    ])
+    assert pos is not None
+    # 4 units before the split count as 8, so 20 units in all.
+    assert pos["average_buy_price"] == Decimal("50")
+    assert pos["average_sell_price"] == Decimal("66")
+    assert pos["sale_proceeds"] == Decimal("1320.00")
+    assert pos["sold_cost"] == Decimal("1000.00")
+    realized = _recompute([
+        _tx("buy", "10", "100", date(2026, 1, 1)),
+        _tx("sell", "4", "120", date(2026, 2, 1)),
+        _split(1, 2, date(2026, 3, 1)),
+        _tx("sell", "12", "70", date(2026, 4, 1)),
+    ])["realized_gain"]
+    assert pos["sold_cost"] + realized == pos["sale_proceeds"]
+
+
+def test_closed_position_average_buy_price_survives_a_fraction_of_a_unit():
+    # 0.001 units: the cost is 0.104, which rounded to the cent would read 100.
+    pos = asset_transaction_service.closed_position([
+        _tx("buy", "0.001", "104", date(2026, 1, 1)),
+        _tx("sell", "0.001", "204", date(2026, 2, 1)),
+    ])
+    assert pos is not None
+    assert pos["average_buy_price"] == Decimal("104")
+
+
+def test_closed_position_is_none_without_sells():
+    assert asset_transaction_service.closed_position([
+        _tx("buy", "10", "100", date(2026, 1, 1)),
+    ]) is None
+
+
 # ---------------------------------------------------------------------------
 # Stock splits (issue #944): pure replay
 # ---------------------------------------------------------------------------
@@ -177,14 +245,19 @@ def test_recompute_applies_a_split_before_the_trades_of_its_day():
 
 
 @pytest.mark.parametrize(
-    "held,after",
-    [("10", "3.333333"), ("20", "6.666666")],  # the second would round to ...667
+    "held,after,legacy_precision",
+    [
+        ("10", "3.33333333", False),
+        ("20", "6.66666666", False),  # half-up would round this up
+        ("10", "3.333333", True),  # a pre-upgrade sale must still close the position
+    ],
 )
-def test_recompute_rounds_split_units_down_to_six_decimals(held, after):
+def test_recompute_rounds_split_units_down_to_the_ledger_precision(held, after, legacy_precision):
     # A 3 → 1 reverse split leaves repeating decimals; rounded down, the position
     # can still be sold out whole.
     buy = _tx("buy", held, "10", date(2026, 1, 1))
     split = _split(3, 1, date(2026, 2, 1))
+    split.legacy_quantity_precision = legacy_precision
     assert _recompute([buy, split])["units"] == Decimal(after)
 
     sell = _tx("sell", after, "12", date(2026, 3, 1))
@@ -295,20 +368,20 @@ async def test_add_buys_sets_units_average_and_cost_basis(session, test_workspac
 async def test_a_quantity_with_more_decimals_than_the_column_is_stored_rounded(
     session, test_workspace, market_asset
 ):
-    """The column keeps six decimals. Rounding before the checks and the insert
+    """The column keeps eight decimals. Rounding before the checks and the insert
     means the ledger that was validated is the ledger that is stored, on any
     database."""
     await asset_transaction_service.add_transaction(
         session, market_asset.id, test_workspace.id,
         AssetTransactionCreate(
-            kind="buy", quantity=Decimal("0.1234567"), price=Decimal("20"),
+            kind="buy", quantity=Decimal("0.123456785"), price=Decimal("20"),
             date=date(2026, 1, 1),
         ),
     )
     row = (await session.execute(select(AssetTransaction))).scalar_one()
-    assert row.quantity == Decimal("0.123457")
+    assert row.quantity == Decimal("0.12345679")
     await session.refresh(market_asset)
-    assert market_asset.units == Decimal("0.123457")
+    assert market_asset.units == Decimal("0.12345679")
 
 
 @pytest.mark.asyncio
@@ -710,7 +783,11 @@ async def test_split_is_refused_on_holdings_the_ledger_does_not_drive(
     session.add(asset)
     await session.commit()
     # Units are on record, so the refusal is about the holding, not the ledger.
-    await _buy(session, test_workspace, asset, "10", "20", date(2026, 1, 1))
+    session.add(AssetTransaction(
+        asset_id=asset.id, workspace_id=test_workspace.id, kind="buy",
+        quantity=Decimal("10"), price=Decimal("20"), fee=Decimal("0"), date=date(2026, 1, 1),
+    ))
+    await session.commit()
 
     with pytest.raises(HTTPException) as exc:
         await _add_split(session, test_workspace, asset, 1, 100, date(2026, 2, 1))
@@ -1192,14 +1269,14 @@ async def test_a_second_split_is_judged_on_the_holding_it_leaves(session, test_w
 async def test_a_split_with_a_fraction_of_a_unit_is_still_refused(
     session, test_workspace, market_asset
 ):
-    """The column rounds to six decimals, but the check on a split's quantity
-    reads what was entered: 0.0000004 is not the zero "no quantity" looks like."""
+    """The column rounds to eight decimals, but the check on a split's quantity
+    reads what was entered: 0.000000004 is not the zero "no quantity" looks like."""
     await _buy(session, test_workspace, market_asset, "10", "100", date(2026, 1, 1))
 
     with pytest.raises(HTTPException) as exc:
         await _add_split(
             session, test_workspace, market_asset, 1, 2, date(2026, 2, 1),
-            quantity=Decimal("0.0000004"),
+            quantity=Decimal("0.000000004"),
         )
 
     assert exc.value.status_code == 422
@@ -1218,7 +1295,7 @@ async def test_editing_a_split_to_a_fraction_of_a_unit_is_refused(
     with pytest.raises(HTTPException) as exc:
         await asset_transaction_service.update_transaction(
             session, split.id, test_workspace.id,
-            AssetTransactionUpdate(quantity=Decimal("0.0000004")),
+            AssetTransactionUpdate(quantity=Decimal("0.000000004")),
         )
 
     assert exc.value.status_code == 422

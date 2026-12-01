@@ -5,9 +5,17 @@ import type { AxiosResponse } from 'axios'
 import { markDataChanged } from '@/lib/data-changed'
 import type { NumberFormat, DateFormat } from '@/lib/format'
 import type {
+  AppNotificationKind,
+  AppNotificationList,
+  NotificationPreference,
   User,
   AdminUser,
+  AdminAccessLogList,
+  MyQuotas,
   AdminUserList,
+  AdminWorkspace,
+  AdminWorkspaceList,
+  WorkspaceStatus,
   Passkey,
   PasskeyOptionsResponse,
   AppSetting,
@@ -29,6 +37,9 @@ import type {
   LoanSchedule,
   DescriptionSuggestion,
   Transaction,
+  TransactionReimbursements,
+  ReimbursementFilter,
+  ReimbursementLinkedTransaction,
   Payee,
   PayeeSummary,
   DeductionKind,
@@ -86,7 +97,10 @@ import type {
   Workspace,
   WorkspaceKind,
   WorkspaceMember,
+  WorkspaceInvitation,
+  InvitationPreview,
   WorkspaceRole,
+  ArchivedAssetCounts,
   Asset,
   AssetGroup,
   AssetImportPreview,
@@ -97,6 +111,11 @@ import type {
   AssetValue,
   MarketSymbolMatch,
   MarketSymbolQuote,
+  BenchmarkMatch,
+  HoldingTradeImport,
+  PerformanceMethod,
+  PortfolioPerformance,
+  PortfolioPerformancePeriod,
   Attachment,
   Goal,
   GoalSummary,
@@ -134,6 +153,7 @@ import type {
   DocumentExtraction,
   DocumentKind,
   DocumentReceiptTransaction,
+  PortfolioInvestedPoint,
 } from '@/types'
 
 const api = axios.create({
@@ -234,9 +254,18 @@ export const workspaces = {
     const { data } = await api.get(`/workspaces/${id}/members`)
     return data
   },
-  invite: async (id: string, payload: { email: string; role?: WorkspaceRole; password?: string }): Promise<WorkspaceMember> => {
-    const { data } = await api.post(`/workspaces/${id}/members`, payload)
+  // Membership takes the invited person's acceptance (ADR 0062): the owner
+  // names an address and gets the same answer whether it has an account.
+  invite: async (id: string, payload: { email: string; role?: WorkspaceRole }): Promise<WorkspaceInvitation> => {
+    const { data } = await api.post(`/workspaces/${id}/invitations`, payload)
     return data
+  },
+  listInvitations: async (id: string): Promise<WorkspaceInvitation[]> => {
+    const { data } = await api.get(`/workspaces/${id}/invitations`)
+    return data
+  },
+  revokeInvitation: async (id: string, invitationId: string): Promise<void> => {
+    await api.delete(`/workspaces/${id}/invitations/${invitationId}`)
   },
   changeRole: async (id: string, memberUserId: string, role: WorkspaceRole): Promise<WorkspaceMember> => {
     const { data } = await api.patch(`/workspaces/${id}/members/${memberUserId}`, { role })
@@ -255,6 +284,26 @@ export const workspaces = {
   },
 }
 
+// The invited person's side: the link's token is the credential.
+export const invitations = {
+  preview: async (token: string): Promise<InvitationPreview> => {
+    const { data } = await api.get(`/invitations/${encodeURIComponent(token)}`)
+    return data
+  },
+  accept: async (token: string): Promise<Workspace> => {
+    const { data } = await api.post('/invitations/accept', { token })
+    return data
+  },
+  acceptWithNewAccount: async (
+    token: string,
+    password: string,
+    language?: string,
+  ): Promise<{ access_token: string; token_type: string }> => {
+    const { data } = await api.post('/invitations/accept-new', { token, password, language })
+    return data
+  },
+}
+
 // Setup
 export const setup = {
   status: async (): Promise<{ has_users: boolean }> => {
@@ -268,6 +317,11 @@ export const setup = {
 }
 
 // Auth
+export type ResetPasswordResult =
+  | { access_token: string; token_type: string }
+  | { requires_2fa: true; temp_token: string; available_methods: string[] }
+  | null
+
 export const auth = {
   login: async (email: string, password: string) => {
     const formData = new URLSearchParams()
@@ -283,6 +337,18 @@ export const auth = {
     const { data } = await api.post('/auth/register', { email, password, preferences })
     return data
   },
+  /** Ask for a recovery link. Unknown addresses get the same answer. */
+  forgotPassword: async (email: string): Promise<void> => {
+    await api.post('/auth/forgot-password', { email }, readOnly)
+  },
+  /**
+   * Set a new password from an emailed link. A recovery link answers nothing;
+   * a first-access link answers a session, or the 2FA step, like sign-in.
+   */
+  resetPassword: async (token: string, password: string): Promise<ResetPasswordResult> => {
+    const { data } = await api.post('/auth/reset-password', { token, password }, readOnly)
+    return data ?? null
+  },
   me: async (): Promise<User> => {
     const { data } = await api.get('/users/me')
     return data
@@ -291,9 +357,29 @@ export const auth = {
     const { data } = await api.patch('/users/me', updates)
     return data
   },
-  changePassword: async (password: string): Promise<User> => {
-    const { data } = await api.patch('/users/me', { password })
+  /**
+   * A new password ends every session issued under the old one, this one
+   * included; the answer hands back a session under the new password.
+   */
+  changePassword: async (password: string): Promise<{ user: User; sessionToken: string | null }> => {
+    const { data, headers } = await api.patch('/users/me', { password })
+    const sessionToken = headers['x-session-token']
+    return { user: data, sessionToken: typeof sessionToken === 'string' ? sessionToken : null }
+  },
+  /**
+   * Move the account to the address an administrator asked for (ADR 0042,
+   * #556). Only the person whose account it is can, from their own session —
+   * which is what makes the request useless as a way into the account.
+   *
+   * `email` is the address that was on screen: sending it back means accepting
+   * the address the person read, not whatever an administrator asked for after.
+   */
+  confirmEmailChange: async (email: string): Promise<User> => {
+    const { data } = await api.post('/users/me/email-change', { email })
     return data
+  },
+  declineEmailChange: async (): Promise<void> => {
+    await api.delete('/users/me/email-change')
   },
   setup2fa: async (): Promise<{ secret: string; otpauth_uri: string }> => {
     const { data } = await api.post('/auth/2fa/setup')
@@ -362,7 +448,7 @@ export const auth = {
     }, readOnly)
     return data
   },
-  oidcConfig: async (): Promise<{ enabled: boolean; provider_name: string; local_auth_enabled: boolean }> => {
+  oidcConfig: async (): Promise<{ enabled: boolean; provider_name: string; local_auth_enabled: boolean; password_reset_enabled: boolean }> => {
     // The login card blocks on this call while it decides which sign-in
     // methods to offer, so a hung request must fail fast and let the caller
     // fall back instead of leaving the page stuck on its loading state.
@@ -376,6 +462,22 @@ export const auth = {
     // Only the sign-out asks this: it may reach the provider, so it is kept
     // off /config, which the sign-in page waits on.
     const { data } = await api.get('/auth/oidc/logout-url', { timeout: 10000 })
+    return data
+  },
+}
+
+/** Administrative actions on my account, and on members of workspaces I own (ADR 0042). */
+export const accessLog = {
+  mine: async (params?: { page?: number; limit?: number }): Promise<AdminAccessLogList> => {
+    const { data } = await api.get('/access-log/mine', { params })
+    return data
+  },
+}
+
+// The account's own usage limits on a managed instance (ADR 0049, ADR 0055)
+export const quotas = {
+  mine: async (): Promise<MyQuotas> => {
+    const { data } = await api.get('/quotas/mine')
     return data
   },
 }
@@ -452,6 +554,11 @@ export const connections = {
     const { data } = await api.get('/connections/providers')
     return data.providers
   },
+  /** The providers plus whether this is a hosted instance (ADR 0045). */
+  getProviderCatalog: async (): Promise<{ providers: { name: string; display_name: string; description: string; flow_type: string; configured: boolean; requires_institution_select?: boolean; supports_asset_sync?: boolean }[]; managed: boolean }> => {
+    const { data } = await api.get('/connections/providers')
+    return { providers: data.providers, managed: data.managed === true }
+  },
   getConnectToken: async (provider = 'pluggy'): Promise<string> => {
     const { data } = await api.post('/connections/connect-token', { provider }, readOnly)
     return data.access_token
@@ -501,8 +608,29 @@ export const connections = {
     const { data } = await api.post(`/connections/${connectionId}/oauth/reauth-url`, undefined, readOnly)
     return data.url
   },
-  sync: async (id: string): Promise<SyncResult> => {
-    const { data } = await api.post(`/connections/${id}/sync`)
+  // retryTradeImport asks the provider again for holdings whose trade
+  // history didn't add up last time, even if no position moved.
+  // workspaceId pins the request to the workspace it was started in, so a
+  // batch that outlives a workspace switch keeps syncing the same one.
+  sync: async (
+    id: string,
+    options?: { retryTradeImport?: boolean; workspaceId?: string | null },
+  ): Promise<SyncResult> => {
+    const config = {
+      ...workspaceHeader(options?.workspaceId),
+      ...(options?.retryTradeImport ? { params: { retry_trade_import: true } } : {}),
+    }
+    const { data } = await api.post(
+      `/connections/${id}/sync`,
+      undefined,
+      Object.keys(config).length ? config : undefined,
+    )
+    return data
+  },
+  // One-time backfill: pairs the transfer rows the active rules are sure
+  // about across the whole history, not only the rows that just arrived.
+  detectTransfers: async (): Promise<{ pairs_created: number }> => {
+    const { data } = await api.post('/connections/transfers/detect')
     return data
   },
   getReconnectToken: async (connectionId: string): Promise<string> => {
@@ -674,6 +802,7 @@ export const transactions = {
     flag_due?: FlagDue
     unpaid_only?: boolean
     unread_only?: boolean
+    reimbursement?: ReimbursementFilter
     tags?: string[]
     min_amount?: number
     max_amount?: number
@@ -848,6 +977,25 @@ export const transactions = {
   unlinkTransfer: async (pairId: string): Promise<void> => {
     await api.delete(`/connections/transfers/${pairId}`)
   },
+  reimbursements: async (transactionId: string): Promise<TransactionReimbursements> => {
+    const { data } = await api.get(`/transactions/${transactionId}/reimbursements`)
+    return data
+  },
+  /** Replace every counterpart of the anchor `transactionId`. */
+  replaceReimbursements: async (
+    transactionId: string,
+    allocations: { counterpart_id: string; amount: string }[],
+  ): Promise<TransactionReimbursements> => {
+    const { data } = await api.put(`/transactions/${transactionId}/reimbursements`, { allocations })
+    return data
+  },
+  reimbursementCandidates: async (
+    transactionId: string,
+    params: { looking_for: 'counterparts' | 'anchors'; q?: string; from?: string; to?: string; limit?: number },
+  ): Promise<ReimbursementLinkedTransaction[]> => {
+    const { data } = await api.get(`/transactions/${transactionId}/reimbursement-candidates`, { params })
+    return data
+  },
   previewImport: async (file: File, options?: {
     date_format?: string
     flip_amount?: boolean
@@ -912,6 +1060,7 @@ export const transactions = {
     flag_due?: FlagDue
     unpaid_only?: boolean
     unread_only?: boolean
+    reimbursement?: ReimbursementFilter
     transaction_ids?: string[]
   }): Promise<void> => {
     const { data } = await api.get('/transactions/export', {
@@ -1587,6 +1736,8 @@ export const dashboard = {
     month?: string,
     accountIds?: string[],
     comparisonMonths?: string[],
+    /** Count rows linked by reimbursements for the user's share only. On unless false. */
+    netting?: boolean,
   ): Promise<BalanceHistory> => {
     const extra = acctIdsParam(accountIds)
     const { data } = await api.get('/dashboard/balance-history', {
@@ -1594,6 +1745,7 @@ export const dashboard = {
         month,
         ...(extra.params ?? {}),
         ...(comparisonMonths?.length ? { comparison_months: comparisonMonths } : {}),
+        ...(netting === false ? { netting: false } : {}),
       },
       paramsSerializer: { indexes: null },
     })
@@ -1611,8 +1763,20 @@ export const dashboard = {
 
 // Assets
 export const assets = {
-  list: async (includeArchived = false): Promise<Asset[]> => {
-    const { data } = await api.get('/assets', { params: { include_archived: includeArchived } })
+  // workspaceId pins the read to one workspace, for a caller whose cache
+  // belongs to it while another tab may have switched the shared default.
+  reorder: async (assetIds: string[]): Promise<void> => {
+    await api.put('/assets/order', { asset_ids: assetIds })
+  },
+  list: async (includeArchived = false, workspaceId?: string | null): Promise<Asset[]> => {
+    const { data } = await api.get('/assets', {
+      params: { include_archived: includeArchived },
+      ...workspaceHeader(workspaceId),
+    })
+    return data
+  },
+  archivedCount: async (): Promise<ArchivedAssetCounts> => {
+    const { data } = await api.get('/assets/archived-count')
     return data
   },
   get: async (id: string): Promise<Asset> => {
@@ -1649,6 +1813,61 @@ export const assets = {
   },
   portfolioTrend: async (): Promise<{ assets: { id: string; name: string; type: string; group_id: string | null }[]; trend: Record<string, unknown>[]; total: number }> => {
     const { data } = await api.get('/assets/portfolio-trend')
+    return data
+  },
+  portfolioInvested: async (assetGroupIds?: string[] | null): Promise<PortfolioInvestedPoint[]> => {
+    const hasGroups = assetGroupIds != null && assetGroupIds.length > 0
+    const { data } = await api.get('/assets/portfolio-invested', {
+      params: hasGroups ? { asset_group_ids: assetGroupIds } : {},
+      paramsSerializer: { indexes: null as null },
+    })
+    return data
+  },
+  benchmarkSearch: async (q: string, limit = 15): Promise<BenchmarkMatch[]> => {
+    const { data } = await api.get('/assets/benchmarks/search', { params: { q, limit } })
+    return data
+  },
+  performance: async (
+    benchmarks: BenchmarkMatch[],
+    period: PortfolioPerformancePeriod,
+    assetGroupIds?: string[] | null,
+    selectedAssetGroupIds?: string[],
+    assetIds?: string[],
+    workspaceId?: string | null,
+    method: PerformanceMethod = 'twr',
+  ): Promise<PortfolioPerformance> => {
+    const hasGroups = assetGroupIds != null && assetGroupIds.length > 0
+    const { data } = await api.get('/assets/performance', {
+      ...workspaceHeader(workspaceId),
+      params: {
+        ...(benchmarks.length
+          ? {
+              provider: benchmarks.map((item) => item.provider),
+              benchmark: benchmarks.map((item) => item.symbol),
+            }
+          : {}),
+        period,
+        method,
+        ...(hasGroups ? { asset_group_ids: assetGroupIds } : {}),
+        ...(selectedAssetGroupIds?.length
+          ? { selected_asset_group_ids: selectedAssetGroupIds }
+          : {}),
+        ...(assetIds?.length ? { asset_ids: assetIds } : {}),
+      },
+      paramsSerializer: { indexes: null as null },
+    })
+    return data
+  },
+  tradeImport: async (workspaceId?: string | null): Promise<HoldingTradeImport> => {
+    const { data } = await api.get('/assets/performance/trade-import', workspaceHeader(workspaceId))
+    return data
+  },
+  enableTradeImport: async (workspaceId?: string | null): Promise<HoldingTradeImport> => {
+    const { data } = await api.post(
+      '/assets/performance/trade-import',
+      undefined,
+      workspaceHeader(workspaceId),
+    )
     return data
   },
   marketSearch: async (q: string, limit = 15, currency?: string): Promise<MarketSymbolMatch[]> => {
@@ -1753,8 +1972,8 @@ export const assets = {
 
 // Asset Groups ("wallets")
 export const assetGroups = {
-  list: async (): Promise<AssetGroup[]> => {
-    const { data } = await api.get('/asset-groups')
+  list: async (workspaceId?: string | null): Promise<AssetGroup[]> => {
+    const { data } = await api.get('/asset-groups', workspaceHeader(workspaceId))
     return data
   },
   create: async (group: Partial<AssetGroup> & { name: string }): Promise<AssetGroup> => {
@@ -1764,6 +1983,9 @@ export const assetGroups = {
   update: async (id: string, group: Partial<AssetGroup>): Promise<AssetGroup> => {
     const { data } = await api.patch(`/asset-groups/${id}`, group)
     return data
+  },
+  reorder: async (groupIds: string[]): Promise<void> => {
+    await api.put('/asset-groups/order', { group_ids: groupIds })
   },
   delete: async (id: string): Promise<void> => {
     await api.delete(`/asset-groups/${id}`)
@@ -2082,6 +2304,14 @@ export const accountantExport = {
 }
 
 // Admin
+
+/** What the admin screen may change on this instance (ADR 0045). */
+export interface InstanceMode {
+  managed: boolean
+  locked_settings: string[]
+  locked_providers: boolean
+}
+
 export interface ProviderSettingStatus {
   name: string
   configured: boolean
@@ -2106,6 +2336,25 @@ export interface TimezoneSetting {
   available: string[]
 }
 
+export interface EmailTemplate {
+  subject: string
+  body: string
+}
+
+/** How the recovery email is set up, and the templates it would use. */
+export interface EmailState {
+  enabled: boolean
+  provider: 'smtp' | 'resend'
+  /** The From address; read-only, it comes from the server environment. */
+  sender: string
+  /** The recovery message, keyed by language: 'en' and 'pt'. */
+  templates: Record<string, EmailTemplate>
+  /** The message an operator-opened account gets to set its first password. */
+  first_access_templates: Record<string, EmailTemplate>
+}
+
+export type EmailTemplateSets = Pick<EmailState, 'templates' | 'first_access_templates'>
+
 export const timezones = {
   list: async (): Promise<{ default: string; available: string[] }> => {
     const { data } = await api.get('/timezones')
@@ -2126,15 +2375,48 @@ export const admin = {
     const { data } = await api.post('/admin/users', user)
     return data
   },
-  updateUser: async (id: string, user: Partial<{ email: string; password: string; is_active: boolean; is_superuser: boolean; preferences: Record<string, unknown> }>): Promise<AdminUser> => {
+  /** Changing an account needs a reason, and it is logged (ADR 0042). */
+  updateUser: async (id: string, user: { reason: string; email?: string; is_active?: boolean; is_superuser?: boolean; preferences?: Record<string, unknown> }): Promise<AdminUser> => {
     const { data } = await api.patch(`/admin/users/${id}`, user)
     return data
   },
-  deleteUser: async (id: string): Promise<void> => {
-    await api.delete(`/admin/users/${id}`)
+  deleteUser: async (id: string, reason: string): Promise<void> => {
+    await api.delete(`/admin/users/${id}`, { params: { reason } })
+  },
+  accessLog: async (params?: { user_id?: string; page?: number; limit?: number }): Promise<AdminAccessLogList> => {
+    const { data } = await api.get('/admin/access-log', { params })
+    return data
+  },
+  instanceMode: async (): Promise<InstanceMode> => {
+    const { data } = await api.get('/admin/instance-mode')
+    return data
+  },
+  listWorkspaces: async (params?: { search?: string; page?: number; limit?: number }): Promise<AdminWorkspaceList> => {
+    const { data } = await api.get('/admin/workspaces', { params })
+    return data
+  },
+  updateWorkspaceStatus: async (
+    id: string,
+    status: WorkspaceStatus,
+    reason: string,
+  ): Promise<AdminWorkspace> => {
+    const { data } = await api.patch(`/admin/workspaces/${id}/status`, { status, reason })
+    return data
   },
   providerSettings: async (): Promise<ProviderSettingStatus[]> => {
     const { data } = await api.get('/admin/provider-settings')
+    return data
+  },
+  emailState: async (): Promise<EmailState> => {
+    const { data } = await api.get('/admin/email')
+    return data
+  },
+  /** Replace both template sets; an empty set restores its built-in text. */
+  updateEmailTemplates: async (sets: EmailTemplateSets): Promise<EmailState> => {
+    const { data } = await api.put('/admin/email', {
+      templates: sets.templates,
+      first_access_templates: sets.first_access_templates,
+    })
     return data
   },
   updateProviderSettings: async (
@@ -2207,6 +2489,41 @@ export const uiLayouts = {
   },
 }
 
+// Reading a notification changes nothing other tabs show.
+export type NotificationFilter = 'open' | 'unread' | 'all'
+
+export const notifications = {
+  list: async (
+    params: { status?: NotificationFilter; limit?: number; offset?: number } = {},
+  ): Promise<AppNotificationList> => {
+    const { data } = await api.get('/notifications', { params })
+    return data
+  },
+  preferences: async (): Promise<NotificationPreference[]> => {
+    const { data } = await api.get('/notifications/preferences')
+    return data
+  },
+  // `workspaceId` pins the write: it may wait in line while another tab switches workspace.
+  setPreference: async (change: {
+    kind: AppNotificationKind
+    channel: string
+    enabled: boolean
+    workspaceId?: string
+  }): Promise<void> => {
+    await api.put(
+      `/notifications/preferences/${change.kind}/${change.channel}`,
+      { enabled: change.enabled },
+      { ...readOnly, ...workspaceHeader(change.workspaceId) },
+    )
+  },
+  markRead: async (id: string): Promise<void> => {
+    await api.post(`/notifications/${id}/read`, undefined, readOnly)
+  },
+  markAllRead: async (): Promise<void> => {
+    await api.post('/notifications/read-all', undefined, readOnly)
+  },
+}
+
 // Global search (powers the command palette)
 export type SearchHitType =
   | 'transaction'
@@ -2239,7 +2556,9 @@ export const search = {
 
 // App-level feature flags (whether optional modules like agents are mounted)
 export interface AppInfo {
-  features: { agents: boolean; tesouro_direto?: boolean; plugins?: boolean; document_ai?: boolean }
+  features: { agents: boolean; tesouro_direto?: boolean; performance_benchmarks?: boolean; plugins?: boolean; document_ai?: boolean; managed?: boolean }
+  /** The operator's page for the account holder's subscription; only a hosted instance sends one. */
+  account_management_url?: string | null
 }
 
 export const info = {
@@ -2389,6 +2708,8 @@ export interface Agent {
   auto_context: boolean
   is_archived: boolean
   is_default: boolean
+  // The workspace's assistant on a managed instance (ADR 0064).
+  is_managed?: boolean
   // Populated by GET /agents (list endpoint) for the agents page.
   // Single-agent endpoints leave them at 0 since the row-level page
   // already shows tabs for both lists.

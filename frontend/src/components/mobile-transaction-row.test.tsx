@@ -172,6 +172,36 @@ describe('MobileTransactionRow description line (#433)', () => {
     expect(screen.getByText('Supermercado Pão de Açúcar')).toBeInTheDocument()
     expect(screen.queryByTestId('transaction-badges')).not.toBeInTheDocument()
   })
+
+  it('shows the badge line for a row whose only badge is a full reimbursement', () => {
+    renderRow(
+      makeTx({
+        description: 'Transfer from Ana',
+        reimbursement_role: 'counterpart',
+        reimbursement_unallocated: 0,
+      }),
+    )
+    expect(screen.getByTestId('transaction-badges')).toContainElement(
+      screen.getByText('reimbursements.badge'),
+    )
+  })
+})
+
+describe('MobileTransactionRow payback badge', () => {
+  it('marks a credit that pays back a group debt (#424)', () => {
+    renderRow(makeTx({
+      type: 'credit',
+      amount: 30,
+      settled_by: [{ id: 's-1', group_id: 'g-1', from_member_id: 'm-1', amount: 30 }],
+    }))
+    expect(screen.getByText('splitGroups.shareSettlement')).toBeInTheDocument()
+  })
+
+  it('shows no payback badge on a credit that settles nothing', () => {
+    renderRow(makeTx({ type: 'credit', amount: 30, settled_by: [] }))
+    expect(screen.queryByText('splitGroups.shareSettlement')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('transaction-badges')).not.toBeInTheDocument()
+  })
 })
 
 describe('MobileTransactionRow reporting date indicator', () => {

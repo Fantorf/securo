@@ -11,6 +11,7 @@ import { toast } from 'sonner'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { ProjectedTransactionBadge } from '@/components/projected-transaction-badge'
+import { PaybackBadge } from '@/components/payback-badge'
 import {
   Select,
   SelectContent,
@@ -57,7 +58,7 @@ import { RuleDialog, type RuleDialogInitialData } from '@/components/rule-dialog
 import { usePrivacyMode } from '@/hooks/use-privacy-mode'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { useAuth } from '@/contexts/auth-context'
-import { WorkspaceContext } from '@/contexts/workspace-context'
+import { WorkspaceContext, useHasModule } from '@/contexts/workspace-context'
 import { useCollectionFilter } from '@/contexts/collection-filter-context'
 import { resolveDateFnsLocale } from '@/lib/date-fns-locale'
 import type { Rule, Transaction } from '@/types'
@@ -65,6 +66,7 @@ import { formatCompactCurrency, formatCurrency, ltrAmount } from '@/lib/format'
 import { shouldShowPendingBadge } from '@/lib/transaction-status'
 import { readCalendarDateBasis } from '@/lib/transaction-calendar'
 import { listDate } from '@/lib/list-date'
+import { ReportingDateBadge } from '@/components/reporting-date-badge'
 import { WidgetGrid } from '@/components/widget-grid'
 import {
   AgingWidget,
@@ -162,6 +164,8 @@ export default function DashboardPage() {
   const keptItems = dashboardLayout.items.filter((item) => !availableIds.has(item.id))
   // A widget that isn't on the dashboard doesn't load its data.
   const shows = (id: string) => dashboardLayout.ready && dashboardLayout.ids.includes(id)
+  // A module off the workspace's list answers 404, so its reads are skipped.
+  const hasModule = useHasModule()
 
   const greeting = (() => {
     const hour = new Date().getHours()
@@ -337,12 +341,16 @@ export default function DashboardPage() {
   })
 
 
+  // The balance chart always counts rows linked by reimbursements for the
+  // user's share only. The switch to show the gross balance is not offered
+  // in the interface; it may come back later as a setting.
   const { data: balanceHistory, isLoading: balanceHistoryLoading } = useQuery({
     queryKey: ['dashboard', 'balance-history', selectedMonth, activeAccountIds, comparisonMonths],
     queryFn: () => dashboard.balanceHistory(
       monthParam,
       acctIds,
       comparisonMonths.length > 0 ? comparisonMonths.map((value) => `${value}-01`) : undefined,
+      true,
     ),
     enabled: !noAccounts && !comparisonMonthsLoading && shows('balance-flow'),
   })
@@ -377,6 +385,7 @@ export default function DashboardPage() {
     queryKey: ['groups', 'all'],
     queryFn: () => groupsApi.list(true),
     staleTime: 60_000,
+    enabled: hasModule('split_groups'),
   })
   const groupNameById = useMemo(() => {
     const map = new Map<string, string>()
@@ -393,7 +402,7 @@ export default function DashboardPage() {
   const { data: budgetComparison } = useQuery({
     queryKey: ['budgets', 'comparison', selectedMonth],
     queryFn: () => budgets.comparison(monthParam),
-    enabled: shows('spending-by-category'),
+    enabled: shows('spending-by-category') && hasModule('budgets'),
   })
 
   const { data: categoriesList } = useQuery({
@@ -414,12 +423,13 @@ export default function DashboardPage() {
   const { data: payeesList } = useQuery({
     queryKey: ['payees'],
     queryFn: payeesApi.list,
+    enabled: hasModule('payees'),
   })
 
   const { data: goalsSummary } = useQuery({
     queryKey: ['goals', 'summary'],
     queryFn: () => goalsApi.summary(3),
-    enabled: shows('goals'),
+    enabled: shows('goals') && hasModule('goals'),
   })
 
   // Not useWorkspace(): the dashboard also renders outside a workspace provider.
@@ -776,6 +786,10 @@ export default function DashboardPage() {
     showPendingBadge: boolean
     /** Set when the row is split across categories, to label its parts. */
     splitSource: Transaction | null
+    /** Settlements a credit pays back, to mark it as a payback. */
+    settled_by: Transaction['settled_by']
+    /** Underlying real transaction when this row is not a virtual projection. */
+    txRef: Transaction | null
   }
 
   const [txPerPage, setTxPerPage] = useState<number>(() => {
@@ -828,6 +842,8 @@ export default function DashboardPage() {
         totalInstallments: tx.total_installments,
         showPendingBadge: shouldShowPendingBadge(tx),
         splitSource: isSplitByCategory(tx) ? tx : null,
+        settled_by: tx.settled_by,
+        txRef: tx,
       })
     }
     for (const pt of projectedTxs ?? []) {
@@ -858,6 +874,8 @@ export default function DashboardPage() {
         totalInstallments: null,
         showPendingBadge: false,
         splitSource: projectedSplit,
+        settled_by: undefined,
+        txRef: null,
       })
     }
     rows.sort((a, b) => txSortDesc ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date))
@@ -1683,6 +1701,7 @@ export default function DashboardPage() {
                                   : row.groupName ?? t('splitGroups.sharedShortBadge')}
                               </span>
                             )}
+                            <PaybackBadge tx={row} />
                             {row.isProjected && (
                               <ProjectedTransactionBadge />
                             )}
@@ -1719,6 +1738,7 @@ export default function DashboardPage() {
                           {!row.accountId && (
                             <p className="text-xs text-muted-foreground mt-0.5">{formatDate(row.date, dateLocale)}</p>
                           )}
+                          {row.txRef && <ReportingDateBadge tx={row.txRef} locale={dateLocale} />}
                         </div>
 
                         {/* Amount */}
@@ -1801,6 +1821,7 @@ export default function DashboardPage() {
                                         : row.groupName ?? t('splitGroups.sharedShortBadge')}
                                     </span>
                                   )}
+                                  <PaybackBadge tx={row} />
                                   {row.isProjected && (
                                     <ProjectedTransactionBadge />
                                   )}
@@ -1828,6 +1849,7 @@ export default function DashboardPage() {
                                     <Paperclip size={12} className="text-muted-foreground shrink-0" />
                                   )}
                                 </div>
+                                {row.txRef && <ReportingDateBadge tx={row.txRef} locale={dateLocale} />}
                                 <p className="text-xs text-muted-foreground sm:hidden">{formatDate(row.date, dateLocale)}</p>
                               </div>
                             </div>
@@ -2078,14 +2100,7 @@ export default function DashboardPage() {
         hasNext={!!editingTx && !!nextInQueue(editingTx.id)}
         categories={categoriesList ?? []}
         categoryGroups={categoryGroupsList ?? []}
-        accounts={(accountsList ?? []).map((a) => ({
-          id: a.id,
-          name: getAccountName(a),
-          display_name: a.display_name,
-          type: a.type,
-          currency: a.currency,
-          secured_asset_id: a.secured_asset_id,
-        }))}
+        accounts={accountsList ?? []}
         onSave={(data, _recurring, _installment, _files, action) => {
           if (editingTx) updateMutation.mutate({ id: editingTx.id, ...data, action })
         }}

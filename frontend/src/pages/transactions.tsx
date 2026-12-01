@@ -6,6 +6,7 @@ import { currentMonth, monthRange, monthFromRange } from '@/lib/month-utils'
 import { loadRange, saveRange } from '@/lib/remembered-range'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { PaybackBadge } from '@/components/payback-badge'
 import { useDisplayLocale, useDateLocale } from '@/hooks/use-display-locale'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { transactions, categories as categoriesApi, categoryGroups as categoryGroupsApi, accounts as accountsApi, recurring, payees as payeesApi, admin, groups as groupsApi, rules as rulesApi, reconciliation as reconciliationApi } from '@/lib/api'
@@ -47,8 +48,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Skeleton } from '@/components/ui/skeleton'
-import { AlertTriangle, ArrowLeftRight, ArrowUp, ArrowDown, Check, CheckCheck, CircleDashed, Clock, HelpCircle, Info, Paperclip, Repeat, TagIcon, Trash2, Users, X, EyeClosed, ChartNoAxesColumn, Flag, SlidersHorizontal, Receipt } from 'lucide-react'
-import type { Transaction, Rule, InstallmentSeriesInput, TransactionApplyScope, TransactionEditPayload, ReconciliationSuggestion } from '@/types'
+import { AlertTriangle, ArrowLeftRight, ArrowUp, ArrowDown, Check, CheckCheck, CircleDashed, Clock, HelpCircle, Info, Paperclip, Repeat, TagIcon, Trash2, Users, X, EyeClosed, ChartNoAxesColumn, Flag, SlidersHorizontal, Receipt, Undo2 } from 'lucide-react'
+import type { Transaction, Rule, InstallmentSeriesInput, TransactionApplyScope, TransactionEditPayload, ReconciliationSuggestion, ReimbursementFilter } from '@/types'
 import { RuleDialog, type RuleDialogInitialData } from '@/components/rule-dialog'
 import { TransactionFlagMarker } from '@/components/transaction-flag-marker'
 import { flagFilterToParam, parseFlagFilter, type FlagFilter } from '@/lib/transaction-flag'
@@ -73,6 +74,9 @@ import { MakeRecurringDialog } from '@/components/make-recurring-dialog'
 import { useSidebarState } from '@/contexts/sidebar-state-context'
 import { cn } from '@/lib/utils'
 import { LinkTransferDialog } from '@/components/link-transfer-dialog'
+import { ReimbursementDialog, type ReimbursementDialogMode } from '@/components/reimbursement-dialog'
+import { ReimbursementAmountNote, ReimbursementBadge } from '@/components/reimbursement-display'
+import { isFullyAllocatedReimbursement, parseReimbursementFilter } from '@/lib/reimbursements'
 import { BulkAddToGroupDialog, type BulkAddToGroupSubmission } from '@/components/bulk-add-to-group-dialog'
 import { TransactionsFilterBar } from '@/components/transactions-filter-bar'
 import { TransactionCalendarView } from '@/components/transaction-calendar-view'
@@ -120,6 +124,12 @@ export default function TransactionsPage() {
   const { user } = useAuth()
   const { activeAccountIds } = useCollectionFilter()
   const { current: currentWorkspace, canWrite, hasModule } = useWorkspace()
+  // Adding to a group and creating a rule call those modules' routes, which
+  // answer 404 when the module is off, so the actions are not offered then.
+  const groupsOn = hasModule('split_groups')
+  const rulesOn = hasModule('rules')
+  // Same for "Make recurring", which saves through the recurring routes.
+  const recurringOn = hasModule('recurring')
   const userCurrency = user?.preferences?.currency_display ?? 'USD'
   const queryClient = useQueryClient()
   const [page, setPage] = useState(1)
@@ -207,6 +217,9 @@ export default function TransactionsPage() {
   const [filterUnpaid, setFilterUnpaid] = useState<boolean>(
     searchParams.get('unpaid') === '1',
   )
+  const [filterReimbursement, setFilterReimbursement] = useState<ReimbursementFilter | ''>(
+    () => parseReimbursementFilter(searchParams.get('reimbursement')),
+  )
   // Hiding ignored rows is a reading preference, not a query someone re-picks
   // every visit, so it outlives the page the way page size and columns do. The
   // URL still wins when present, so a shared link shows what its sender saw.
@@ -240,7 +253,7 @@ export default function TransactionsPage() {
   const { data: filterGroup } = useQuery({
     queryKey: ['groups', filterGroupId],
     queryFn: () => groupsApi.get(filterGroupId),
-    enabled: !!filterGroupId,
+    enabled: !!filterGroupId && hasModule('split_groups'),
   })
 
   // Used to resolve the group name on shared transaction rows.
@@ -248,6 +261,7 @@ export default function TransactionsPage() {
     queryKey: ['groups', 'all'],
     queryFn: () => groupsApi.list(true),
     staleTime: 60_000,
+    enabled: hasModule('split_groups'),
   })
   const groupNameById = useMemo(() => {
     const map = new Map<string, string>()
@@ -273,6 +287,9 @@ export default function TransactionsPage() {
   const [receiptDialogOpen, setReceiptDialogOpen] = useState(false)
   const { enabled: documentAiEnabled } = useDocumentAiStatus()
   const [linkTransferDialogOpen, setLinkTransferDialogOpen] = useState(false)
+  const [reimbursementTarget, setReimbursementTarget] = useState<
+    { tx: Transaction; mode: ReimbursementDialogMode } | null
+  >(null)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [lastSelectedId, setLastSelectedId] = useState<string | null>(null)
   const grid = useTransactionsGridState()
@@ -318,6 +335,7 @@ export default function TransactionsPage() {
     setFilterStatus(searchParams.get('status') ?? '')
     setFilterUnpaid(searchParams.get('unpaid') === '1')
     setFilterFlag(parseFlagFilter(searchParams.get('flagged')))
+    setFilterReimbursement(parseReimbursementFilter(searchParams.get('reimbursement')))
     const urlHideIgnored = searchParams.get('hide_ignored')
     if (urlHideIgnored !== null) setHideIgnored(urlHideIgnored === 'true')
     setOnlyUnread(searchParams.get('unread_only') === 'true')
@@ -360,6 +378,7 @@ export default function TransactionsPage() {
         ['status', filterStatus],
         ['unpaid', filterUnpaid ? '1' : ''],
         ['flagged', flagFilterToParam(filterFlag)],
+        ['reimbursement', filterReimbursement],
         ['category_id', filterCategoryIds.join(',')],
         ['uncategorized', filterUncategorized ? '1' : ''],
         ['account_id', filterAccountIds.join(',')],
@@ -389,6 +408,7 @@ export default function TransactionsPage() {
     filterStatus,
     filterUnpaid,
     filterFlag,
+    filterReimbursement,
     filterCategoryIds,
     filterUncategorized,
     filterAccountIds,
@@ -415,7 +435,7 @@ export default function TransactionsPage() {
     setSelectedIds(new Set())
     setLastSelectedId(null)
     setBulkCategory('')
-  }, [page, filterAccountIds, filterLinkedCardIds, filterCategoryIds, filterUncategorized, filterPayee, filterType, filterStatus, filterFlag, filterFrom, filterTo, filterMinAmount, filterMaxAmount, searchQuery, onlyUnread])
+  }, [page, filterAccountIds, filterLinkedCardIds, filterCategoryIds, filterUncategorized, filterPayee, filterType, filterStatus, filterFlag, filterReimbursement, filterFrom, filterTo, filterMinAmount, filterMaxAmount, searchQuery, onlyUnread])
 
   useEffect(() => {
     if (viewMode === 'calendar') {
@@ -468,7 +488,7 @@ export default function TransactionsPage() {
     && activeAccountIds !== null && activeAccountIds.length === 0
 
   const { data, isLoading, isFetching, isSuccess, isFetchedAfterMount, fetchStatus, refetch } = useQuery({
-    queryKey: ['transactions', page, limit, effectiveAccountIds, filterLinkedCardIds, filterCategoryIds, filterUncategorized, filterPayee, filterGroupId, filterType, filterStatus, filterUnpaid, filterFlag, filterFrom, filterTo, filterMinAmount, filterMaxAmount, hideIgnored, onlyUnread, searchQuery, tagFilters, isMobile ? 'date' : grid.sortBy, isMobile ? 'desc' : grid.sortDir],
+    queryKey: ['transactions', page, limit, effectiveAccountIds, filterLinkedCardIds, filterCategoryIds, filterUncategorized, filterPayee, filterGroupId, filterType, filterStatus, filterUnpaid, filterFlag, filterReimbursement, filterFrom, filterTo, filterMinAmount, filterMaxAmount, hideIgnored, onlyUnread, searchQuery, tagFilters, isMobile ? 'date' : grid.sortBy, isMobile ? 'desc' : grid.sortDir],
     enabled: !noAccounts,
     queryFn: () =>
       transactions.list({
@@ -491,6 +511,7 @@ export default function TransactionsPage() {
         tags: tagFilters.length > 0 ? tagFilters : undefined,
         exclude_ignored: hideIgnored ? true : undefined,
         flagged: filterFlag === 'all' ? true : undefined,
+        reimbursement: filterReimbursement || undefined,
         flag_due: filterFlag === 'overdue' || filterFlag === 'soon' ? filterFlag : undefined,
         unread_only: onlyUnread ? true : undefined,
         // Mobile has no column headers to change sort; force date-desc so
@@ -569,6 +590,7 @@ export default function TransactionsPage() {
     status: filterStatus || undefined,
     unpaid_only: filterUnpaid || undefined,
     flagged: filterFlag || undefined,
+    reimbursement: filterReimbursement || undefined,
     uncategorized: filterUncategorized || undefined,
     from: filterFrom || undefined,
     to: filterTo || undefined,
@@ -623,11 +645,13 @@ export default function TransactionsPage() {
   const { data: payeesList } = useQuery({
     queryKey: ['payees'],
     queryFn: payeesApi.list,
+    enabled: hasModule('payees'),
   })
 
   const { data: recurringList } = useQuery({
     queryKey: ['recurring'],
     queryFn: recurring.list,
+    enabled: hasModule('recurring'),
   })
   const recurringById = useMemo(
     () => new Map((recurringList ?? []).map(item => [item.id, item])),
@@ -1217,6 +1241,7 @@ export default function TransactionsPage() {
           tags: tagFilters.length > 0 ? tagFilters : undefined,
           exclude_ignored: hideIgnored ? true : undefined,
           flagged: filterFlag === 'all' ? true : undefined,
+          reimbursement: filterReimbursement || undefined,
           flag_due: filterFlag === 'overdue' || filterFlag === 'soon' ? filterFlag : undefined,
           unpaid_only: filterUnpaid ? true : undefined,
           unread_only: onlyUnread ? true : undefined,
@@ -1320,6 +1345,7 @@ export default function TransactionsPage() {
             })}
           </p>
         )}
+        <ReimbursementAmountNote tx={tx} locale={locale} mask={mask} />
         {tx.amount_primary != null && tx.currency !== userCurrency && (
           <div className="flex items-center justify-end gap-1">
             {tx.fx_fallback && (
@@ -1375,6 +1401,7 @@ export default function TransactionsPage() {
                 <span className="truncate" title={groupBadgeLabel}>{groupBadgeLabel}</span>
               </span>
             )}
+            <PaybackBadge tx={tx} />
             {/* The invoice this settles. Same badge shape as the split
                 and transfer markers beside it, and absent entirely in a
                 workspace without the invoicing module — the server does
@@ -1575,7 +1602,7 @@ export default function TransactionsPage() {
       case 'category':
         return (
           <TableCell key={col.id} style={widthStyle} className={baseClass}>
-            <TransactionCategoryLabel tx={tx} />
+            {isFullyAllocatedReimbursement(tx) ? <ReimbursementBadge /> : <TransactionCategoryLabel tx={tx} />}
           </TableCell>
         )
       case 'account': {
@@ -1671,6 +1698,12 @@ export default function TransactionsPage() {
     ? filteredItems.find(tx => selectedIds.has(tx.id))
     : undefined
   const duplicableTx = selectedSingleTx && !selectedSingleTx.is_shared && !selectedSingleTx.transfer_pair_id
+    ? selectedSingleTx
+    : null
+  // A reimbursement link needs one own row that reports count; the server
+  // refuses the rest with a reason.
+  const reimbursableTx = selectedSingleTx && !selectedSingleTx.is_shared && !selectedSingleTx.transfer_pair_id
+    && !selectedSingleTx.is_ignored && !selectedSingleTx.exclude_from_pnl
     ? selectedSingleTx
     : null
   // The flag action unflags when every selected row is already flagged,
@@ -1779,6 +1812,8 @@ export default function TransactionsPage() {
         // The calendar does not apply the review queue, so it is not offered
         // there; the state survives so the list gets it back.
         showUnreadFilter={viewMode === 'list'}
+        filterReimbursement={filterReimbursement}
+        onReimbursementChange={(v) => { setFilterReimbursement(v); setPage(1) }}
         filterFrom={filterFrom}
         filterTo={filterTo}
         onDateRangeChange={(from, to) => { setFilterFrom(from); setFilterTo(to); setPage(1) }}
@@ -1798,6 +1833,7 @@ export default function TransactionsPage() {
           setFilterStatus('')
           setFilterUnpaid(false)
           setFilterFlag('')
+          setFilterReimbursement('')
           setFilterMinAmount('')
           setFilterMaxAmount('')
           handleHideIgnoredChange(false)
@@ -1939,7 +1975,7 @@ export default function TransactionsPage() {
                     showUnread
                     onSelect={toggleSelect}
                     onMakeRecurring={
-                      canWrite && !tx.is_shared && !tx.virtual
+                      canWrite && recurringOn && !tx.is_shared && !tx.virtual
                         && !tx.transfer_pair_id && !tx.recurring_transaction_id
                         ? setRecurringSource
                         : undefined
@@ -2066,10 +2102,12 @@ export default function TransactionsPage() {
                         </ContextMenuPortal>
                       </ContextMenuSub>
 
-                      <ContextMenuItem onSelect={() => setBulkAddToGroupOpen(true)}>
-                        <Users className="me-2 h-4 w-4" />
-                        {t('transactions.addToGroup')}
-                      </ContextMenuItem>
+                      {groupsOn && (
+                        <ContextMenuItem onSelect={() => setBulkAddToGroupOpen(true)}>
+                          <Users className="me-2 h-4 w-4" />
+                          {t('transactions.addToGroup')}
+                        </ContextMenuItem>
+                      )}
 
                       <ContextMenuItem
                         disabled={bulkFlagMutation.isPending}
@@ -2084,14 +2122,27 @@ export default function TransactionsPage() {
                         {t('transactions.bulkAddTags')}
                       </ContextMenuItem>
 
-                      {selectedSingleTx && (
+                      {reimbursableTx && reimbursableTx.reimbursement_role !== 'counterpart' && (
+                        <ContextMenuItem onSelect={() => setReimbursementTarget({ tx: reimbursableTx, mode: 'counterparts' })}>
+                          <Undo2 className="me-2 h-4 w-4" />
+                          {t('reimbursements.addReimbursements')}
+                        </ContextMenuItem>
+                      )}
+                      {reimbursableTx && reimbursableTx.reimbursement_role !== 'anchor' && (
+                        <ContextMenuItem onSelect={() => setReimbursementTarget({ tx: reimbursableTx, mode: 'anchors' })}>
+                          <Undo2 className="me-2 h-4 w-4 rotate-180" />
+                          {t('reimbursements.linkAsReimbursement')}
+                        </ContextMenuItem>
+                      )}
+
+                      {selectedSingleTx && rulesOn && (
                         <ContextMenuItem onSelect={() => handleCreateRuleFromTransaction(selectedSingleTx)}>
                           <SlidersHorizontal className="me-2 h-4 w-4" />
                           {t('transactions.createRule')}
                         </ContextMenuItem>
                       )}
 
-                      {selectedSingleTx && !selectedSingleTx.transfer_pair_id
+                      {selectedSingleTx && recurringOn && !selectedSingleTx.transfer_pair_id
                         && !selectedSingleTx.recurring_transaction_id && (
                         <ContextMenuItem onSelect={() => setRecurringSource(selectedSingleTx)}>
                           <Repeat className="me-2 h-4 w-4" />
@@ -2294,12 +2345,12 @@ export default function TransactionsPage() {
                 setBulkCategory(next)
                 if (next) bulkCategorizeMutation.mutate({ ids: Array.from(selectedIds), categoryId: next })
               }}
-              onOpenGroup={() => setBulkAddToGroupOpen(true)}
+              onOpenGroup={groupsOn ? () => setBulkAddToGroupOpen(true) : undefined}
               allFlagged={selectionAllFlagged}
               flagPending={bulkFlagMutation.isPending}
               onToggleFlag={toggleFlagOnSelection}
               onOpenTransfer={() => setLinkTransferDialogOpen(true)}
-              onCreateRule={selectedSingleTx && !selectedSingleTx.is_shared
+              onCreateRule={rulesOn && selectedSingleTx && !selectedSingleTx.is_shared
                 ? () => handleCreateRuleFromTransaction(selectedSingleTx)
                 : undefined}
               onTagInputChange={setBulkTagInput}
@@ -2362,17 +2413,19 @@ export default function TransactionsPage() {
 
             {/* Add to group — opens a dialog to configure share type and
                 members. Mirrors the per-tx splits options (issue #156). */}
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={bulkAddToGroupMutation.isPending}
-              onClick={() => setBulkAddToGroupOpen(true)}
-              title={t('transactions.addToGroup')}
-              className="h-8 px-3 shrink-0 text-sm"
-            >
-              <Users size={15} className="lg:me-1.5" />
-              <span className="hidden lg:inline">{t('transactions.addToGroup')}</span>
-            </Button>
+            {groupsOn && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={bulkAddToGroupMutation.isPending}
+                onClick={() => setBulkAddToGroupOpen(true)}
+                title={t('transactions.addToGroup')}
+                className="h-8 px-3 shrink-0 text-sm"
+              >
+                <Users size={15} className="lg:me-1.5" />
+                <span className="hidden lg:inline">{t('transactions.addToGroup')}</span>
+              </Button>
+            )}
 
             <div className="w-px bg-border/60 self-stretch" />
 
@@ -2461,7 +2514,7 @@ export default function TransactionsPage() {
             <div className="w-px bg-border/60 self-stretch" />
 
             {/* Create Rule — only when exactly one non-shared transaction is selected */}
-            {selectedIds.size === 1 && (() => {
+            {rulesOn && selectedIds.size === 1 && (() => {
               const selectedTx = filteredItems.find(tx => selectedIds.has(tx.id))
               if (!selectedTx || selectedTx.is_shared) return null
               return (
@@ -2532,6 +2585,14 @@ export default function TransactionsPage() {
           createCounterpartMutation.mutate({ anchorId, toAccountId })
         }}
         loading={linkTransferMutation.isPending || createCounterpartMutation.isPending}
+      />
+
+      <ReimbursementDialog
+        open={reimbursementTarget != null}
+        onClose={() => setReimbursementTarget(null)}
+        transaction={reimbursementTarget?.tx ?? null}
+        mode={reimbursementTarget?.mode ?? 'counterparts'}
+        accounts={accountsList ?? []}
       />
 
       {/* Transfer Dialog */}

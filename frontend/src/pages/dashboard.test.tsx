@@ -4,6 +4,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 
 import DashboardPage from '@/pages/dashboard'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { WorkspaceContext } from '@/contexts/workspace-context'
+import type { ModuleId } from '@/lib/modules'
 import { formatCompactCurrency, formatCurrency } from '@/lib/format'
 import { monthLabel } from '@/lib/month-utils'
 import { renderWithProviders, t } from '@/test/utils'
@@ -72,7 +74,8 @@ vi.mock('@/contexts/auth-context', () => ({
 
 const collectionFilter = vi.hoisted(() => ({ activeAccountIds: null as string[] | null, activeWalletIds: null as string[] | null }))
 
-vi.mock('@/contexts/collection-filter-context', () => ({
+vi.mock('@/contexts/collection-filter-context', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/contexts/collection-filter-context')>(),
   useCollectionFilter: () => collectionFilter,
 }))
 
@@ -484,6 +487,34 @@ describe('Dashboard available balance without an FX rate', () => {
   })
 })
 
+describe('Dashboard balance netting switch', () => {
+  function renderDashboard() {
+    return renderWithProviders(
+      <TooltipProvider delayDuration={0}>
+        <DashboardPage />
+      </TooltipProvider>,
+      { route: '/?month=2026-04' },
+    )
+  }
+
+  const lastHistoryCall = () => api.dashboard.balanceHistory.mock.calls.at(-1)
+
+  it('always asks for the netted balance and offers no switch', async () => {
+    renderDashboard()
+
+    await waitFor(() => expect(lastHistoryCall()?.[3]).toBe(true))
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+  })
+
+  it('asks for the netted balance with a collection too', async () => {
+    collectionFilter.activeAccountIds = ['checking']
+    renderDashboard()
+
+    await waitFor(() => expect(lastHistoryCall()?.[3]).toBe(true))
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+  })
+})
+
 describe('Dashboard balance comparisons', () => {
   const month = (value: string) => monthLabel(value, 'en')
   const money = (value: number) => formatCurrency(value, 'USD', 'en-US')
@@ -565,7 +596,7 @@ describe('Dashboard balance comparisons', () => {
     // The legend shows the month itself, not the median wording.
     expect(screen.getAllByText(month('2026-02')).some((el) => !el.closest('button'))).toBe(true)
     expect(screen.queryByText(t('dashboard.balanceMedianLegend'))).not.toBeInTheDocument()
-    expect(api.dashboard.balanceHistory).toHaveBeenCalledWith('2026-04-01', undefined, ['2026-02-01'])
+    expect(api.dashboard.balanceHistory).toHaveBeenCalledWith('2026-04-01', undefined, ['2026-02-01'], true)
   })
 
   it('does not carry a comparison month past its last known day', async () => {
@@ -823,7 +854,7 @@ describe('Dashboard balance comparisons', () => {
       expect(api.dashboard.balanceHistory).toHaveBeenCalledWith(
         '2026-04-01',
         undefined,
-        ['2025-06-01', '2026-03-01'],
+        ['2025-06-01', '2026-03-01'], true,
       )
     })
   })
@@ -864,7 +895,7 @@ describe('Dashboard balance comparisons', () => {
     await user.click(screen.getByRole('button', { name: 'Compare April with March' }))
 
     expect(await screen.findByRole('heading', { name: 'April 2026' })).toBeInTheDocument()
-    await waitFor(() => expect(api.dashboard.balanceHistory).toHaveBeenCalledWith('2026-04-01', undefined, ['2026-03-01']))
+    await waitFor(() => expect(api.dashboard.balanceHistory).toHaveBeenCalledWith('2026-04-01', undefined, ['2026-03-01'], true))
     expect(screen.getByTestId('location-search')).toHaveTextContent('comparison_month=2026-03')
   })
 
@@ -898,7 +929,7 @@ describe('Dashboard balance comparisons', () => {
       expect(api.dashboard.balanceHistory).toHaveBeenLastCalledWith(
         '2026-04-01',
         undefined,
-        ['2026-02-01', '2026-03-01'],
+        ['2026-02-01', '2026-03-01'], true,
       )
     })
     expect(await selectorButton()).toHaveTextContent(`${t('dashboard.compareMonths')} (2)`)
@@ -915,7 +946,7 @@ describe('Dashboard balance comparisons', () => {
       expect(api.dashboard.balanceHistory).toHaveBeenLastCalledWith(
         '2026-04-01',
         undefined,
-        ['2026-02-01'],
+        ['2026-02-01'], true,
       )
     })
     expect(await selectorButton('2026-02')).toHaveTextContent(month('2026-02'))
@@ -985,7 +1016,7 @@ describe('Dashboard refresh button', () => {
     )
 
     await waitFor(() => expect(api.dashboard.balanceHistory).toHaveBeenLastCalledWith(
-      '2026-04-01', undefined, ['2026-02-01'],
+      '2026-04-01', undefined, ['2026-02-01'], true,
     ))
     const historyCalls = api.dashboard.balanceHistory.mock.calls.length
     const monthOptionsCalls = api.dashboard.balanceHistoryMonths.mock.calls.length
@@ -997,7 +1028,7 @@ describe('Dashboard refresh button', () => {
       expect(api.dashboard.balanceHistoryMonths.mock.calls.length).toBeGreaterThan(monthOptionsCalls)
     })
     expect(api.dashboard.balanceHistory).toHaveBeenLastCalledWith(
-      '2026-04-01', undefined, ['2026-02-01'],
+      '2026-04-01', undefined, ['2026-02-01'], true,
     )
     expect(screen.getByTestId('location-search')).toHaveTextContent('comparison_month=2026-02')
   })
@@ -1354,5 +1385,72 @@ describe('Dashboard uncategorized drill-down', () => {
 
     await act(async () => finishSecond(rows[1]))
     expect(within(screen.getByRole('dialog')).getByDisplayValue('Third row')).toBeInTheDocument()
+  })
+})
+
+it('renders ReportingDateBadge on shifted credit-card rows in Dashboard Period Transactions (#1379)', async () => {
+  api.transactions.list.mockResolvedValue({
+    items: [{
+      id: 'tx-cc-shifted',
+      description: 'October Cafe Charge',
+      date: '2026-10-27',
+      reporting_date: '2026-11-11',
+      reporting_date_override: null,
+      type: 'debit',
+      amount: 383.4,
+      amount_primary: 383.4,
+      currency: 'USD',
+      status: 'posted',
+      category: null,
+      account_id: 'acc-cc',
+      attachment_count: 0,
+      splits: [],
+      is_shared: false,
+      is_ignored: false,
+      installment_number: null,
+      total_installments: null,
+      user_id: 'me',
+    }],
+    total: 1,
+  })
+  renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>, { route: '/?month=2026-11' })
+  expect(await screen.findByText('October Cafe Charge')).toBeInTheDocument()
+  expect(screen.getByText(/Reporting date:/)).toBeInTheDocument()
+  expect(screen.getByText(/Bank date:/)).toBeInTheDocument()
+})
+
+// On a managed instance a module can be off, and its routes then answer 404.
+// The dashboard reads payees, groups, goals and budgets for its widgets and
+// the transaction form, so each is asked for only when its module is on.
+describe('Dashboard with modules off', () => {
+  function renderWithModules(off: ModuleId[]) {
+    const workspace = { canWrite: true, hasModule: (id: ModuleId) => !off.includes(id) }
+    return renderWithProviders(
+      <WorkspaceContext.Provider
+        value={workspace as unknown as React.ContextType<typeof WorkspaceContext>}
+      >
+        <TooltipProvider><DashboardPage /></TooltipProvider>
+      </WorkspaceContext.Provider>,
+    )
+  }
+
+  it('reads payees, groups, goals and budgets when their modules are on', async () => {
+    renderWithModules([])
+    await screen.findByText(formatCurrency(500, 'USD', 'en-US'))
+    await waitFor(() => expect(api.payees.list).toHaveBeenCalled())
+    expect(api.groups.list).toHaveBeenCalled()
+    await waitFor(() => expect(api.goals.summary).toHaveBeenCalled())
+    await waitFor(() => expect(api.budgets.comparison).toHaveBeenCalled())
+  })
+
+  it('asks nothing of a module that is off', async () => {
+    renderWithModules(['payees', 'split_groups', 'goals', 'budgets'])
+    await screen.findByText(formatCurrency(500, 'USD', 'en-US'))
+    // The widgets that do load have answered by now.
+    await waitFor(() => expect(api.dashboard.spendingByCategory).toHaveBeenCalled())
+    expect(api.payees.list).not.toHaveBeenCalled()
+    expect(api.groups.list).not.toHaveBeenCalled()
+    expect(api.goals.summary).not.toHaveBeenCalled()
+    expect(api.budgets.comparison).not.toHaveBeenCalled()
   })
 })

@@ -19,7 +19,13 @@ export function useFeatureFlags() {
     /** The flags were read: off means off. */
     isKnown: data !== undefined,
     agentsEnabled: !!data?.features?.agents,
+    // On unless the server says otherwise, matching the backend default.
+    benchmarksEnabled: data?.features?.performance_benchmarks !== false,
     pluginsEnabled: !!data?.features?.plugins,
     documentAiEnabled: !!data?.features?.document_ai,
+    /** A hosted instance (ADR 0045): the shell hides what only a self-hoster acts on. */
+    managedInstance: !!data?.features?.managed,
+    /** The operator's page for the account holder's subscription; null when there is none. */
+    accountManagementUrl: data?.account_management_url || null,
   }
 }
