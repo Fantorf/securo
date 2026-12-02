@@ -850,12 +850,53 @@ describe('Dashboard balance comparisons', () => {
       expect(screen.getByRole('button', { name: (name) => name.startsWith(t('dashboard.compareMonths')) }))
         .toHaveTextContent(`${t('dashboard.compareMonths')} (2)`)
     })
+    // The server picks the same default, so the chart is asked for once, without months.
+    expect(api.dashboard.balanceHistory).toHaveBeenCalledTimes(1)
+    expect(api.dashboard.balanceHistory).toHaveBeenCalledWith('2026-04-01', undefined, undefined, true)
+  })
+
+  it('compares to the months the chart came with when the list of months differs', async () => {
+    api.dashboard.balanceHistoryMonths.mockResolvedValue(['2026-02', '2026-03'])
+    api.dashboard.balanceHistory.mockResolvedValue({
+      current: [],
+      opening_balance: 0,
+      baseline: [],
+      comparison: [],
+      comparison_months: ['2026-02'],
+      comparison_month: '2026-02',
+      comparison_opening_balance: 0,
+    })
+
+    renderDashboard('/?month=2026-04')
+
+    await waitFor(() => expect(api.dashboard.balanceHistoryMonths).toHaveBeenCalled())
+    // One month: the picker is named after it, not "Compare months (2)".
     await waitFor(() => {
-      expect(api.dashboard.balanceHistory).toHaveBeenCalledWith(
-        '2026-04-01',
-        undefined,
-        ['2025-06-01', '2026-03-01'], true,
-      )
+      expect(screen.getByRole('button', { name: monthLabel('2026-02', 'en') })).toBeInTheDocument()
+    })
+    expect(screen.queryByRole('button', { name: `${t('dashboard.compareMonths')} (2)` })).not.toBeInTheDocument()
+  })
+
+  it('asks for the chart without waiting for the list of months', async () => {
+    api.dashboard.balanceHistoryMonths.mockReturnValue(new Promise(() => {}))
+    api.dashboard.balanceHistory.mockResolvedValue({
+      current: [],
+      opening_balance: 0,
+      baseline: [],
+      comparison: null,
+      comparison_months: ['2026-01', '2026-03'],
+      comparison_month: null,
+      comparison_opening_balance: null,
+    })
+
+    renderDashboard('/?month=2026-04')
+
+    await waitFor(() => {
+      expect(api.dashboard.balanceHistory).toHaveBeenCalledWith('2026-04-01', undefined, undefined, true)
+    })
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: (name) => name.startsWith(t('dashboard.compareMonths')) }))
+        .toHaveTextContent(`${t('dashboard.compareMonths')} (2)`)
     })
   })
 
@@ -1081,6 +1122,27 @@ it('switches the Income drill-down to the user share when the collection is clea
   expect(await within(screen.getByRole('complementary')).findByText('+$40.00')).toBeInTheDocument()
 })
 
+
+it('lists only the user share of a split expense in a category drill-down, like its total', async () => {
+  api.dashboard.spendingByCategory.mockResolvedValue([
+    { category_id: 'concerts', category_name: 'Concerts', projected_total: 30, total: 30 },
+  ])
+  api.transactions.list.mockResolvedValue({
+    items: [{
+      id: 'tickets', description: 'Tickets for seven', date: '2026-11-23', type: 'debit',
+      amount: 100, amount_primary: 100, currency: 'USD', status: 'posted', category: null,
+      attachment_count: 0, splits: [], is_shared: true, viewer_share: 30, user_id: 'friend',
+    }],
+    total: 1,
+  })
+  const { user } = renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>)
+  await user.click(await screen.findByText('Concerts'))
+  const panel = screen.getByRole('complementary')
+  // The row lists the user's $30 share, not the $100 paid, as the category total does.
+  expect(await within(panel).findByText('-$30.00')).toBeInTheDocument()
+  expect(within(panel).queryByText('-$100.00')).not.toBeInTheDocument()
+  expect(within(panel).getByText(/part of \$100\.00/)).toBeInTheDocument()
+})
 
 it('identifies each category in its spending progress bar accessible name', async () => {
   api.dashboard.spendingByCategory.mockResolvedValue([

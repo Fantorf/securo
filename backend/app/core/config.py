@@ -115,6 +115,13 @@ class Settings(BaseSettings):
     # which is what an instance behind a connection pooler that refuses an
     # unknown startup parameter needs.
     db_force_custom_plans: bool = True
+    # PostgreSQL JIT compilation for the API's connections. Off by default, the
+    # same as the bundled database (#583), and sent on each connection so a
+    # database still running with it on does not compile the larger plans: the
+    # transaction list with shared parts spent more time compiling than running
+    # (#663). DB_JIT=on keeps the server's own value; the Compose files pass the
+    # same variable to the database.
+    db_jit: bool = False
 
     # Auth. Signs session and password-reset tokens and derives the key that
     # encrypts saved credentials. Left unset (or on a public default), the
@@ -184,7 +191,7 @@ class Settings(BaseSettings):
 
     # FX Rates
     openexchangerates_app_id: str = ""
-    supported_currencies: str = "USD,EUR,GBP,BRL,CAD,AUD,CHF,ARS,JPY,MXN,INR,SEK,DKK,NOK,PLN,CZK,HUF,RON,CRC,IDR,COP,PEN,UYU,CLP,DOP,KZT,RUB,GTQ,PHP,UAH,NZD,VND,SGD,AZN,TRY,PKR,MDL,AED,THB,EGP,MYR,CNY,SAR,QAR,JMD,RSD,MKD,HKD,TWD,ZAR,GEL,ILS"  # comma-separated list
+    supported_currencies: str = "USD,EUR,GBP,BRL,CAD,AUD,CHF,ARS,JPY,MXN,INR,SEK,DKK,NOK,PLN,CZK,HUF,RON,CRC,IDR,COP,PEN,UYU,CLP,DOP,KZT,RUB,GTQ,PHP,UAH,NZD,VND,SGD,AZN,TRY,PKR,MDL,AED,THB,EGP,MYR,CNY,SAR,QAR,JMD,RSD,MKD,HKD,TWD,ZAR,GEL,ILS,TZS"  # comma-separated list
     fx_sync_mode: str = "on_demand"  # "on_demand" or "scheduled"
 
     # Storage
