@@ -88,6 +88,8 @@ interface AccountMenuProps {
   onTwoFactor: () => void
   /** Open the passkey management dialog. */
   onPasskeys: () => void
+  /** Open the access token dialog. */
+  onAccessTokens: () => void
   /** Trigger a backup download. */
   onBackup: () => void
   /** Open the access log of the account and of the workspaces it owns. */
@@ -117,6 +119,7 @@ export function WorkspaceSwitcher({
   onChangePassword,
   onTwoFactor,
   onPasskeys,
+  onAccessTokens,
   onBackup,
   onAccessLog,
   onUsageLimits,
@@ -249,7 +252,8 @@ export function WorkspaceSwitcher({
             <Settings size={14} />
             <span className="flex-1">{t('workspace.settingsMenu', 'Workspace settings')}</span>
           </DropdownMenuItem>
-          {!cannotCreate && (
+          {/* An account being closed can't create workspaces (ADR 0059). */}
+          {!cannotCreate && !user.closing_on && (
             <DropdownMenuItem
               onClick={() => setCreateOpen(true)}
               className="flex items-center gap-2"
@@ -280,6 +284,7 @@ export function WorkspaceSwitcher({
             onChangePassword={onChangePassword}
             onTwoFactor={onTwoFactor}
             onPasskeys={onPasskeys}
+            onAccessTokens={onAccessTokens}
             onBackup={onBackup}
             onAccessLog={onAccessLog}
           />

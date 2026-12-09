@@ -11,6 +11,12 @@ import { monthLabel } from '@/lib/month-utils'
 import { renderWithProviders, t } from '@/test/utils'
 import type { Account, DashboardSummary } from '@/types'
 
+const toastMock = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }))
+vi.mock('sonner', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('sonner')>()),
+  toast: toastMock,
+}))
+
 const layouts = vi.hoisted(() => ({
   saved: {} as Record<string, { id: string }[] | null>,
   saves: [] as { surface: string; ids: string[]; items: { id: string; span?: number }[] }[],
@@ -65,6 +71,9 @@ vi.mock('@/hooks/use-display-locale', () => ({
 vi.mock('@/hooks/use-privacy-mode', () => ({
   usePrivacyMode: () => ({ mask: (value: string) => value, privacyMode: false, MASK: '••••' }),
 }))
+
+// Covered on its own in getting-started-card.test.tsx.
+vi.mock('@/components/getting-started-card', () => ({ GettingStartedCard: () => null }))
 
 const preferences = vi.hoisted(() => ({ currency_display: 'USD' }))
 
@@ -1025,6 +1034,37 @@ describe('Dashboard net worth without an FX rate', () => {
   })
 })
 
+describe('Dashboard all caught up banner', () => {
+  const renderDashboard = () => renderWithProviders(
+    <TooltipProvider delayDuration={0}>
+      <DashboardPage />
+    </TooltipProvider>,
+  )
+
+  it('shows when the workspace has accounts and nothing waits for a category', async () => {
+    renderDashboard()
+
+    expect(await screen.findByText(t('dashboard.allCategorized'))).toBeInTheDocument()
+  })
+
+  it('stays hidden in a workspace with no data yet', async () => {
+    api.accounts.list.mockResolvedValue([])
+    api.dashboard.summary.mockResolvedValue({
+      ...summary,
+      total_balance: {},
+      total_balance_primary: 0,
+      projected_balance: {},
+      projected_balance_primary: 0,
+      accounts_count: 0,
+    })
+    renderDashboard()
+
+    await waitFor(() => expect(api.dashboard.summary).toHaveBeenCalled())
+    await screen.findAllByText(formatCurrency(0, 'USD', 'en-US'))
+    expect(screen.queryByText(t('dashboard.allCategorized'))).not.toBeInTheDocument()
+  })
+})
+
 describe('Dashboard refresh button', () => {
   it('refetches page data when the refresh button is clicked', async () => {
     const { user, queryClient } = renderWithProviders(
@@ -1254,6 +1294,74 @@ describe('Dashboard uncategorized drill-down', () => {
     status: 'posted', source: 'manual', notes: null, attachment_count: 0, splits: [],
     viewer_share: null, is_shared: false, user_id: 'user-1', transfer_pair_id: null,
     is_ignored: false, tags: [],
+  })
+
+  it('offers a rule for the rows like it after a quick pick', async () => {
+    api.dashboard.summary.mockResolvedValue({ ...summary, pending_categorization: 2, pending_categorization_amount: 24 })
+    api.categories.list.mockResolvedValue([
+      { id: 'cat-invest', name: 'Investments', icon: null, color: '#10b981', group_id: null },
+    ])
+    api.transactions.list.mockImplementation(async (params?: { uncategorized?: boolean }) => (
+      params?.uncategorized
+        ? { items: [uncategorized('first', 'Investment income', '2026-09-01')], total: 1 }
+        : { items: [], total: 0 }
+    ))
+    api.transactions.update.mockResolvedValue({})
+    toastMock.success.mockClear()
+
+    const workspace = { canWrite: true, hasModule: () => true }
+    const { user } = renderWithProviders(
+      <WorkspaceContext.Provider value={workspace as unknown as React.ContextType<typeof WorkspaceContext>}>
+        <TooltipProvider delayDuration={0}><DashboardPage /></TooltipProvider>
+      </WorkspaceContext.Provider>,
+      { route: '/?month=2026-09' },
+    )
+
+    await user.click(await screen.findByText(t('dashboard.categorizeNow'), { exact: false }))
+    await user.click(await screen.findByRole('button', { name: t('dashboard.drillDownQuickCategorize') }))
+    await user.click(await screen.findByText('Investments'))
+
+    await waitFor(() => expect(api.transactions.update).toHaveBeenCalledWith('first', { category_id: 'cat-invest' }))
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalled())
+    const [message, options] = toastMock.success.mock.calls.at(-1)!
+    expect(message).toBe(t('dashboard.quickCategorized'))
+    expect(options.action.label).toBe(t('transactions.createRule'))
+
+    act(() => options.action.onClick())
+
+    // The rule dialog opens on the picked row: its description, its new category.
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByDisplayValue('Investment income')).toBeInTheDocument()
+    expect(within(dialog).getByText('Investments')).toBeInTheDocument()
+  })
+
+  it('offers no rule after a quick pick when the Rules module is off', async () => {
+    api.dashboard.summary.mockResolvedValue({ ...summary, pending_categorization: 2, pending_categorization_amount: 24 })
+    api.categories.list.mockResolvedValue([
+      { id: 'cat-invest', name: 'Investments', icon: null, color: '#10b981', group_id: null },
+    ])
+    api.transactions.list.mockImplementation(async (params?: { uncategorized?: boolean }) => (
+      params?.uncategorized
+        ? { items: [uncategorized('first', 'Investment income', '2026-09-01')], total: 1 }
+        : { items: [], total: 0 }
+    ))
+    api.transactions.update.mockResolvedValue({})
+    toastMock.success.mockClear()
+
+    const workspace = { canWrite: true, hasModule: (id: ModuleId) => id !== 'rules' }
+    const { user } = renderWithProviders(
+      <WorkspaceContext.Provider value={workspace as unknown as React.ContextType<typeof WorkspaceContext>}>
+        <TooltipProvider delayDuration={0}><DashboardPage /></TooltipProvider>
+      </WorkspaceContext.Provider>,
+      { route: '/?month=2026-09' },
+    )
+
+    await user.click(await screen.findByText(t('dashboard.categorizeNow'), { exact: false }))
+    await user.click(await screen.findByRole('button', { name: t('dashboard.drillDownQuickCategorize') }))
+    await user.click(await screen.findByText('Investments'))
+
+    await waitFor(() => expect(api.transactions.update).toHaveBeenCalledWith('first', { category_id: 'cat-invest' }))
+    expect(toastMock.success).not.toHaveBeenCalledWith(t('dashboard.quickCategorized'), expect.anything())
   })
 
   it('saves a row and loads the next one into the open dialog with Save & Next', async () => {
@@ -1515,4 +1623,148 @@ describe('Dashboard with modules off', () => {
     expect(api.goals.summary).not.toHaveBeenCalled()
     expect(api.budgets.comparison).not.toHaveBeenCalled()
   })
+})
+
+it('shows remaining debt for debt payoff goals in Dashboard Goals widget (#1759)', async () => {
+  layouts.saved = { dashboard: [{ id: 'goals' }] }
+  api.goals.summary.mockResolvedValue([
+    {
+      id: 'debt-1',
+      name: 'Car Loan',
+      target_amount: 0,
+      current_amount: -4000,
+      initial_amount: -10000,
+      remaining_amount: 4000,
+      is_debt_payoff: true,
+      currency: 'EUR',
+      target_date: null,
+      status: 'active',
+      icon: 'target',
+      color: '#3B82F6',
+      percentage: 60,
+      monthly_contribution: null,
+      on_track: null,
+    },
+    {
+      id: 'save-1',
+      name: 'Emergency Fund',
+      target_amount: 10000,
+      current_amount: 2500,
+      initial_amount: 0,
+      remaining_amount: 7500,
+      is_debt_payoff: false,
+      currency: 'USD',
+      target_date: null,
+      status: 'active',
+      icon: 'target',
+      color: '#10B981',
+      percentage: 25,
+      monthly_contribution: null,
+      on_track: null,
+    },
+  ])
+  renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>)
+  expect(await screen.findByText('Car Loan')).toBeInTheDocument()
+  expect(screen.getByText(t('goals.remainingDebt', { amount: formatCurrency(4000, 'EUR', 'en-US') }))).toBeInTheDocument()
+  expect(screen.getByText('60%')).toBeInTheDocument()
+  expect(screen.getByText('Emergency Fund')).toBeInTheDocument()
+  expect(
+    screen.getByText(`${formatCurrency(2500, 'USD', 'en-US')} / ${formatCurrency(10000, 'USD', 'en-US')}`),
+  ).toBeInTheDocument()
+})
+
+it('distinguishes target-reached from paid-off for debt payoff goals in Dashboard Goals widget (#1759)', async () => {
+  layouts.saved = { dashboard: [{ id: 'goals' }] }
+  api.goals.summary.mockResolvedValue([
+    {
+      id: 'debt-partial-reached',
+      name: 'Partial Debt Milestone',
+      target_amount: -2000,
+      current_amount: -2000,
+      initial_amount: -10000,
+      remaining_amount: 0,
+      is_debt_payoff: true,
+      currency: 'EUR',
+      target_date: null,
+      status: 'active',
+      icon: 'target',
+      color: '#3B82F6',
+      percentage: 100,
+      monthly_contribution: null,
+      on_track: 'achieved',
+    },
+    {
+      id: 'debt-cleared',
+      name: 'Cleared Credit Card',
+      target_amount: 0,
+      current_amount: 0,
+      initial_amount: -2500,
+      remaining_amount: 0,
+      is_debt_payoff: true,
+      currency: 'EUR',
+      target_date: null,
+      status: 'active',
+      icon: 'target',
+      color: '#10B981',
+      percentage: 100,
+      monthly_contribution: null,
+      on_track: 'achieved',
+    },
+  ])
+  renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>)
+  expect(await screen.findByText('Partial Debt Milestone')).toBeInTheDocument()
+  expect(screen.getByText(t('goals.debtTargetReached'))).toBeInTheDocument()
+  expect(screen.getByText('Cleared Credit Card')).toBeInTheDocument()
+  expect(screen.getByText(t('goals.debtPaidOff'))).toBeInTheDocument()
+})
+
+it('uses remaining-to-target instead of remaining-debt for an in-progress negative partial target in Dashboard Goals widget (#1759)', async () => {
+  layouts.saved = { dashboard: [{ id: 'goals' }] }
+  api.goals.summary.mockResolvedValue([
+    {
+      id: 'debt-partial-active',
+      name: 'Mortgage Milestone',
+      target_amount: -2000,
+      current_amount: -4000,
+      initial_amount: -10000,
+      remaining_amount: 2000,
+      is_debt_payoff: true,
+      currency: 'EUR',
+      target_date: null,
+      status: 'active',
+      icon: 'target',
+      color: '#3B82F6',
+      percentage: 75,
+      monthly_contribution: null,
+      on_track: null,
+    },
+    {
+      id: 'debt-zero-active',
+      name: 'Car Loan Full Payoff',
+      target_amount: 0,
+      current_amount: -4000,
+      initial_amount: -10000,
+      remaining_amount: 4000,
+      is_debt_payoff: true,
+      currency: 'EUR',
+      target_date: null,
+      status: 'active',
+      icon: 'target',
+      color: '#10B981',
+      percentage: 60,
+      monthly_contribution: null,
+      on_track: null,
+    },
+  ])
+  renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>)
+  expect(await screen.findByText('Mortgage Milestone')).toBeInTheDocument()
+  expect(
+    screen.getByText(t('goals.remainingToTarget', { amount: formatCurrency(2000, 'EUR', 'en-US') })),
+  ).toBeInTheDocument()
+  expect(
+    screen.queryByText(t('goals.remainingDebt', { amount: formatCurrency(2000, 'EUR', 'en-US') })),
+  ).not.toBeInTheDocument()
+  expect(
+    screen.getByText(t('goals.remainingDebt', { amount: formatCurrency(4000, 'EUR', 'en-US') })),
+  ).toBeInTheDocument()
 })
